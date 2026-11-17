@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/9b86b426-825b-4841-9403-8ddf95c27687
+
 # GraphOrrery
 
 A 3D viewer for [graphify](https://github.com/Graphify-Labs/graphify) output. It reads the
