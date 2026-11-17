@@ -9,6 +9,7 @@ import { sourceFiles } from "./devServer/sourceFiles";
 import { notesStore } from "./devServer/notesStore";
 import { cypherEngine } from "./devServer/cypherEngine";
 import { settingsStore } from "./devServer/settingsStore";
+import { sameOriginGuard } from "./devServer/sameOrigin";
 
 // GraphOrrery dev server: the app runs in the browser; the dev server serves graphify's graph.json, the repo's source
 // files for the code panel (read, guarded save, open in the IDE), the notes (one markdown file each, private or
@@ -44,7 +45,8 @@ export default defineConfig(() => {
   }
   process.env[FROM_FILE] = [...fromFile].join(",");
   return {
-    plugins: [react(), graphSource(appDir), sourceFiles(appDir), notesStore(appDir, projectDir), cypherEngine(appDir), settingsStore(projectDir)],
+    // sameOriginGuard first: its middleware must run before the endpoints it guards
+    plugins: [sameOriginGuard(), react(), graphSource(appDir), sourceFiles(appDir), notesStore(appDir, projectDir), cypherEngine(appDir), settingsStore(projectDir)],
     // GraphOrrery's .env is in projectDir; Vite watches it there and restarts the server when it changes
     envDir: projectDir,
     server: { port: 5174 },
