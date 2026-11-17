@@ -1,0 +1,3 @@
+# Store GraphOrrery's text files with LF line endings (your checkout still uses your own line-ending setting); the GIFs are binary.
+* text=auto
+*.gif binary

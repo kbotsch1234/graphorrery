@@ -1,0 +1,8 @@
+/.env
+/private/
+/settings/
+/test-graphs/
+ui/node_modules/
+ui/dist/
+ui/.cache/
+*.tsbuildinfo

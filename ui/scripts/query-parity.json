@@ -1,0 +1,17 @@
+[
+  { "q": "how does the force layout work" },
+  { "q": "ForceEngine" },
+  { "q": "where is the selection seam" },
+  { "q": "what calls assembleStructureGraph", "depth": 2 },
+  { "q": "kuzu cypher engine", "mode": "dfs" },
+  { "q": "warp viewer gizmo", "depth": 3 },
+  { "q": "refKey parseRefKey" },
+  { "q": "who imports the theme module" },
+  { "q": "layers panel adjustment", "context": ["import"] },
+  { "q": "StaticGraphViewer", "mode": "dfs", "depth": 3 },
+  { "q": "contact matrix", "depth": 1 },
+  { "q": "qc board", "context": ["call"] },
+  { "q": "Molstar viewer plugin", "depth": 4 },
+  { "q": "warum funktioniert der Graph" },
+  { "q": "zzqx no such thing" }
+]

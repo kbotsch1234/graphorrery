@@ -1,0 +1,278 @@
+/* GraphOrrery styles — every colour and size is a token below (one source); dark is the default theme. */
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --border: #d8dbe0; --text: #1d2026; --text-muted: #6b7280;
+  --control: #eceef1; --control-on: #d5e3ff; --hover: #8aa4d6; --danger: #b42318; --danger-bg: #fdecea;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif; --fs: 13px; --fs-small: 12px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --radius: 4px; --rail-min: 180px;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --code-active: #eef1f6; --code-mark: #fff3c4;
+  --tok-kw: #a626a4; --tok-str: #50a14f; --tok-num: #986801; --tok-comment: #8b919a; --tok-fn: #4078f2; --tok-type: #c18401;
+  --kind-note: #6b8fd6; --kind-todo: #d6a32b; --kind-refactor: #9b6bd6; --kind-question: #2bb3c0; --kind-risk: #e0533d; --kind-core: #8c96a3;
+  color-scheme: light;   /* native controls (a select's open list, a checkbox) follow the theme */
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #16181c; --panel: #1e2126; --border: #30343b; --text: #cdd1d7; --text-muted: #8b919a;
+  --control: #2a2e35; --control-on: #2f4470; --hover: #5f7fbf; --danger: #ff8a80; --danger-bg: #3a1f1f;
+  --code-active: #1f232a; --code-mark: #3a3420;
+  --tok-kw: #c678dd; --tok-str: #98c379; --tok-num: #d19a66; --tok-comment: #6b717a; --tok-fn: #61afef; --tok-type: #e5c07b;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: var(--fs)/1.4 var(--font); }
+button, input, select, textarea { font: inherit; color: inherit; }
+select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 1px var(--space-1); font-size: var(--fs-small); }
+select:hover, select:focus { outline: none; border-color: var(--hover); }
+option { background: var(--panel); color: var(--text); }
+button { background: var(--control); border: 1px solid transparent; border-radius: var(--radius); padding: 2px var(--space-2); cursor: pointer; }
+button:hover { border-color: var(--hover); }
+button[aria-pressed="true"] { background: var(--control-on); }
+button:disabled { opacity: 0.4; cursor: default; }
+button:disabled:hover { border-color: transparent; }
+
+/* scrollbar (PGV's house scrollbar): no track, no end chevrons, a slim centred thumb. It shows only while its container
+   scrolls (.go-scrolling, set by ui/scrollbars.ts and cleared a moment after scrolling stops) or under the pointer.
+   The standard scrollbar-width / scrollbar-color are NOT set: in Chromium they disable these pseudo-elements. */
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-button, *::-webkit-scrollbar-button:single-button,
+*::-webkit-scrollbar-button:start:decrement, *::-webkit-scrollbar-button:end:increment { display: none !important; width: 0 !important; height: 0 !important; }
+*::-webkit-scrollbar-thumb { background-color: transparent; border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; min-height: 24px; }
+.go-scrolling::-webkit-scrollbar-thumb { background-color: var(--text-muted); }
+*::-webkit-scrollbar-thumb:hover { background-color: var(--text); }
+
+.go-page { display: flex; flex-direction: column; height: 100%; }
+.go-top { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); background: var(--panel); }
+.go-top h1 { margin: 0 var(--space-2) 0 0; font-size: 15px; font-weight: 600; }
+.go-search { width: 20rem; padding: 3px var(--space-2); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.go-spacer { flex: 1; }
+.go-source { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.go-seg { display: inline-flex; gap: 1px; }
+.go-fps { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.go-settle { min-width: 8.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.go-settle[data-moving] { color: var(--kind-todo); }
+/* a failsafe's notice over the graph (what tripped, and what you can do) */
+.go-guard { position: absolute; left: 50%; top: var(--space-3); transform: translateX(-50%); z-index: 6; max-width: min(46rem, 90%); display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); font-size: var(--fs-small); color: var(--text); background: var(--danger-bg); border: 1px solid var(--danger); border-radius: var(--radius); }
+.go-guard + .go-guard { top: calc(var(--space-3) + 5.5rem); }
+.go-muted { color: var(--text-muted); font-size: var(--fs-small); }
+/* the top bar's graph size: "Whole graph" or "Folded view" (the latter in the TODO note colour, so it catches the eye) */
+.go-graph-size { font-variant-numeric: tabular-nums; }
+.go-graph-size strong { color: var(--text); font-weight: 600; }
+.go-graph-size[data-folded] strong { color: var(--kind-todo); }
+/* the folded count: a text button that lights the nodes holding folded nodes */
+.go-folded-count { padding: 0 2px; border: 1px solid transparent; background: none; color: var(--kind-todo); font: inherit; cursor: pointer; }
+.go-folded-count[aria-pressed="true"] { border-color: var(--kind-todo); }
+.go-error { margin: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); color: var(--danger); background: var(--danger-bg); border-radius: var(--radius); }
+.go-body { flex: 1; min-height: 0; display: flex; }
+/* rails: edge-docked, collapsible to a vertical-label strip at the browser edge, resizable on the inner edge */
+.go-rail { position: relative; flex: 0 0 auto; min-height: 0; display: flex; flex-direction: column; background: var(--panel); overflow: hidden; }
+.go-rail-left { border-right: 1px solid var(--border); }
+.go-rail-right { border-left: 1px solid var(--border); }
+.go-rail-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); font-size: var(--fs-small); font-weight: 600; white-space: nowrap; }
+.go-rail-body { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: var(--space-2); }
+.go-rail-content { display: flex; flex-direction: column; gap: var(--space-2); min-width: calc(var(--rail-min) - 2 * var(--space-2)); }
+.go-rail-strip { flex: 1; width: 100%; display: flex; justify-content: center; padding: var(--space-3) 0; background: none; border: none; border-radius: 0; }
+.go-rail-strip:hover { background: var(--control); border: none; }
+.go-rail-strip-label { writing-mode: vertical-rl; font-size: var(--fs-small); letter-spacing: 0.05em; color: var(--text-muted); }
+.go-rail-left .go-rail-strip-label { transform: rotate(180deg); }
+.go-rail-resize { position: absolute; top: 0; bottom: 0; width: 5px; cursor: col-resize; z-index: 2; }
+.go-rail-resize-left { right: -2px; }
+.go-rail-resize-right { left: -2px; }
+.go-rail-resize:hover { background: var(--hover); }
+.go-rail-content h2 { margin: 0 0 var(--space-2); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); display: flex; align-items: center; gap: var(--space-1); }
+.go-rail-content h2 .go-muted { text-transform: none; letter-spacing: 0; }
+.go-rail-content h2 .go-swatch { margin-left: auto; }
+.go-section { display: flex; flex-direction: column; gap: var(--space-2); }
+/* a settings section as a card: its header always shows, its controls when opened */
+.go-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.go-card-head { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); cursor: pointer; list-style: none;
+  font-size: var(--fs-small); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); user-select: none; }
+.go-card-head::-webkit-details-marker { display: none; }
+.go-card-head::before { content: "▸"; display: inline-block; width: 1em; transition: transform 120ms; }
+.go-card[open] > .go-card-head::before { transform: rotate(90deg); }
+.go-card-head:hover { color: var(--text); }
+.go-card-head .go-muted { text-transform: none; letter-spacing: 0; }
+.go-card-head .go-swatch { margin-left: auto; }
+.go-card[open] > .go-card-head { color: var(--text); border-bottom: 1px solid var(--border); }
+.go-card-body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
+.go-section + .go-section { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.go-rail-content ul { list-style: none; margin: 0; padding: 0; }
+.go-rail-content li > button { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); text-align: left; background: none; padding: 2px var(--space-1); }
+.go-rail-content li > button:hover { background: var(--control); }
+/* a list row with a tool button at its right end (a community's fold button): the row's own button fills the rest;
+   the tool shows while the row is hovered or keyboard-focused, and stays while the community has folded members */
+.go-rail-content li.go-with-tool { display: flex; align-items: center; gap: 2px; border: 1px solid transparent; border-radius: var(--radius); }
+.go-rail-content li.go-with-tool > button:first-child { flex: 1 1 auto; width: auto; min-width: 0; }
+.go-rail-content li.go-with-tool > button.go-icon { flex: 0 0 auto; width: auto; display: inline-flex; padding: 0 4px; opacity: 0; }
+.go-rail-content li.go-with-tool:hover > button.go-icon, .go-rail-content li.go-with-tool:has(:focus-visible) > button.go-icon,
+.go-rail-content li.go-with-tool[data-folded] > button.go-icon { opacity: 1; }
+/* a community's shown / total members: the shown count in the folded colour while any member is folded */
+.go-ccount { font-variant-numeric: tabular-nums; }
+.go-rail-content li[data-folded] .go-cshown { color: var(--kind-todo); font-weight: 600; }
+/* a community holding a selected node is tinted in the selection colour (--go-sel); the hovered node's is outlined */
+.go-rail-content li[data-lit] { background: color-mix(in srgb, var(--go-sel) 22%, transparent); }
+.go-rail-content li[data-hovered] { border-color: var(--go-sel); }
+.go-rail-filter { display: flex; gap: var(--space-1); }
+.go-rail-filter input { flex: 1; min-width: 0; padding: 1px var(--space-2); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-small); }
+.go-rail-filter input:hover, .go-rail-filter input:focus { outline: none; border-color: var(--hover); }
+.go-rail-note { margin: 0; }
+.go-swatch { width: 10px; height: 10px; border-radius: 2px; }
+.go-row { align-items: center; }
+
+/* small square icon buttons (view chrome, rail collapse, view toggles) */
+.go-icon { min-width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; background: var(--panel); border: 1px solid var(--border); color: var(--text-muted); font-size: var(--fs-small); line-height: 1; }
+.go-icon:hover { color: var(--text); border-color: var(--hover); }
+.go-icon[aria-pressed="true"] { color: var(--text); background: var(--control-on); }
+.go-icon[data-waiting] { color: var(--text-muted); background: var(--panel); border-style: dashed; border-color: var(--control-on); }
+.go-icon-wide { min-width: 28px; font-family: var(--font-mono); }
+
+/* the deck of views */
+.go-deck { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; }
+.go-deck-grid { position: relative; flex: 1; min-width: 0; background: var(--border); overflow: hidden; }
+.go-deck-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bg); }
+.go-tile { position: absolute; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.go-tile[data-dragged] { opacity: 0.55; }
+.go-deck-grid[data-dragging] .go-tile { pointer-events: none; }
+.go-grip { cursor: grab; }
+.go-deck-grid[data-dragging] { cursor: grabbing; }
+.go-drop-hint { position: absolute; z-index: 8; pointer-events: none; background: var(--hover); opacity: 0.28; border: 2px solid var(--hover); border-radius: var(--radius); transition: left 80ms, top 80ms, width 80ms, height 80ms; }
+.go-tile-chrome { position: absolute; top: var(--space-2); right: var(--space-2); z-index: 5; display: flex; gap: var(--space-1); opacity: 0.55; transition: opacity 120ms; }
+.go-tile-chrome:hover { opacity: 1; }
+.go-splitter { position: absolute; z-index: 6; }
+.go-splitter-vertical { width: 7px; margin-left: -3px; cursor: col-resize; }
+.go-splitter-horizontal { height: 7px; margin-top: -3px; cursor: row-resize; }
+.go-splitter:hover, .go-splitter[data-dragging="true"] { background: var(--hover); opacity: 0.6; }
+.go-slider { display: flex; flex-direction: column; gap: 2px; }
+.go-slider-head { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-small); }
+.go-slider input { width: 100%; accent-color: var(--hover); }
+/* a slider's confirmation for its ∞ position */
+.go-confirm { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-1); padding: var(--space-1) var(--space-2); font-size: var(--fs-small); color: var(--text); background: var(--danger-bg); border: 1px solid var(--danger); border-radius: var(--radius); }
+.go-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.go-scrim { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.45); }
+.go-dialog { min-width: 34rem; max-width: 90vw; max-height: 85vh; overflow: auto; padding: var(--space-3); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; gap: var(--space-2); }
+.go-dialog-head { display: flex; flex-direction: column; gap: 2px; }
+.go-dialog-head h2 { margin: 0; font-size: 14px; }
+.go-dialog-foot { display: flex; align-items: center; gap: var(--space-2); }
+.go-ranges { border-collapse: collapse; width: 100%; }
+.go-ranges th { text-align: left; font-weight: 500; font-size: var(--fs-small); color: var(--text-muted); padding: var(--space-1); }
+.go-ranges td { padding: 2px var(--space-1); }
+/* number field: the native spinner is hidden; transparent chevrons step it instead */
+.go-numfield { display: inline-flex; align-items: center; }
+.go-numfield-input { width: 6rem; padding: 2px var(--space-1); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); -moz-appearance: textfield; appearance: textfield; }
+.go-numfield-input::-webkit-outer-spin-button, .go-numfield-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.go-numfield-input:hover, .go-numfield-input:focus { outline: none; border-color: var(--hover); }
+.go-numfield-steps { display: inline-flex; flex-direction: column; }
+.go-numfield-step { display: flex; align-items: center; justify-content: center; width: 0.9rem; height: 0.7rem; padding: 0; border: none; background: none; color: var(--text-muted); font-size: 0.6rem; line-height: 1; }
+.go-numfield-step:hover:not(:disabled) { color: var(--text); border: none; }
+.go-numfield-step:disabled { opacity: 0.3; cursor: default; }
+.go-curve { display: flex; align-items: center; gap: var(--space-2); }
+.go-curve input { width: 8rem; accent-color: var(--hover); }
+.go-cname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.go-view { position: relative; flex: 1; min-height: 0; }
+.go-tile-head { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-1) 2px var(--space-2); border-bottom: 1px solid var(--border); background: var(--panel); font-size: var(--fs-small); color: var(--text-muted); }
+.go-tile-head .go-icon { min-width: 20px; height: 20px; }
+.go-pad { padding: var(--space-2) var(--space-3); }
+.go-note { padding: var(--space-1) var(--space-3); font-size: var(--fs-small); color: var(--text-muted); background: var(--control); }
+
+/* the search view */
+.go-search-panel { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: var(--space-2) var(--space-3); background: var(--panel); display: flex; flex-direction: column; gap: var(--space-2); }
+.go-search-q { width: 100%; }
+.go-search-opts { justify-content: space-between; }
+.go-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.go-chip { padding: 1px var(--space-2); font-size: var(--fs-small); border-radius: 10px; color: var(--text-muted); }
+.go-chip[aria-pressed="true"] { color: var(--text); }
+.go-chip[data-auto] { border: 1px dashed var(--hover); color: var(--text); background: var(--control-on); }
+.go-following { font-size: var(--fs-small); }
+.go-results { list-style: none; margin: 0; padding: 0; }
+/* the Cypher tab: editor, result table / JSON, autocomplete list */
+.go-cypher-tab[hidden] { display: none; }
+.go-cypher { display: flex; flex-direction: column; gap: var(--space-2); }
+.go-cypher-editor { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.go-cypher-editor:focus-within { border-color: var(--hover); }
+.go-cypher-editor .cm-editor { min-height: 5.5em; max-height: 16em; font-size: var(--fs-small); color: var(--text); }
+.go-cypher-editor .cm-editor.cm-focused { outline: none; }
+.go-cypher-editor .cm-scroller { font-family: var(--font-mono); }
+.go-cypher-editor .cm-cursor { border-left-color: var(--text); }
+.go-cypher-editor .cm-selectionBackground, .go-cypher-editor .cm-focused .cm-selectionBackground { background: var(--control-on) !important; }
+.go-cypher-editor .cm-placeholder { color: var(--text-muted); }
+.go-cypher-editor .cm-tooltip { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-small); }
+.go-cypher-editor .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--control-on); color: var(--text); }
+.go-cypher-editor .cm-completionDetail { color: var(--text-muted); }
+.go-cypher-error { margin: 0; white-space: pre-wrap; font: var(--fs-small)/1.4 var(--font-mono); }
+.go-json { margin: 0; max-height: 24em; overflow: auto; padding: var(--space-1); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); font: var(--fs-small)/1.4 var(--font-mono); }
+.go-table-wrap { max-height: 24em; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.go-table { border-collapse: collapse; width: 100%; font-size: var(--fs-small); }
+.go-table th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; color: var(--text-muted); }
+.go-table th, .go-table td { padding: 2px var(--space-2); border-bottom: 1px solid var(--border); white-space: nowrap; max-width: 24em; overflow: hidden; text-overflow: ellipsis; }
+.go-table td { background: var(--bg); }
+.go-table [data-num] { text-align: right; font-variant-numeric: tabular-nums; }
+.go-table tr[data-pickable] { cursor: pointer; }
+.go-table tr[data-pickable]:hover td { background: var(--control); }
+.go-table tr[aria-selected="true"] td { background: var(--control-on); }
+.go-schema { display: flex; flex-direction: column; gap: var(--space-2); max-height: 22em; overflow: auto; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.go-schema-head { display: flex; align-items: baseline; gap: var(--space-2); margin-bottom: 2px; font-size: var(--fs-small); }
+.go-schema code, .go-table code { font-family: var(--font-mono); }
+.go-checks { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); }
+.go-checks legend { padding: 0; margin-bottom: 2px; }
+.go-checks label { display: flex; align-items: center; gap: var(--space-2); }
+.go-checks input { accent-color: var(--hover); }
+
+/* a tab bar: a rail header that is its tab bar (Notes · Settings), the Search view's graphify · Cypher; and the Notes tab */
+.go-rail-tabs, .go-tabs { display: inline-flex; gap: var(--space-1); }
+.go-tabs { font-size: var(--fs-small); border-bottom: 1px solid var(--border); }
+.go-rail-tabs button, .go-tabs button { background: none; padding: 1px var(--space-1); border-radius: 0; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-weight: 600; }
+.go-rail-tabs button:hover, .go-tabs button:hover { color: var(--text); border-color: transparent; border-bottom-color: var(--border); }
+.go-rail-tabs button[aria-selected="true"], .go-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--hover); }
+.go-notes { display: flex; flex-direction: column; gap: var(--space-2); }
+.go-note-editor select { flex: 1; }
+.go-note-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.go-note-row { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-1); background: var(--bg); }
+.go-note-row[data-resolved] { opacity: 0.65; }
+.go-note-row[data-error] { color: var(--danger); font-size: var(--fs-small); }
+.go-note-head { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); text-align: left; background: none; padding: 1px 2px; }
+.go-note-head:hover { background: var(--control); border-color: transparent; }
+.go-note-badges { display: inline-flex; align-items: center; gap: var(--space-1); }
+.go-badge { font-size: 11px; line-height: 1.3; padding: 0 5px; border-radius: 8px; border: 1px solid var(--border); color: var(--text-muted); }
+.go-note-warn { color: var(--kind-todo); }
+.go-badge-suggested { border-style: dashed; border-color: var(--hover); color: var(--text); }
+.go-note-suggest { padding: 2px var(--space-1); background: var(--control); border-radius: var(--radius); }
+.go-note-meta { padding: 2px 2px 0; overflow-wrap: anywhere; }
+.go-note-meta [data-warn] { color: var(--kind-todo); }
+.go-note-editor { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--border); }
+.go-note-text { width: 100%; resize: vertical; font: var(--fs-small)/1.4 var(--font-mono); background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-1); }
+.go-note-folders { overflow-wrap: anywhere; }
+.go-danger { color: var(--danger); }
+
+/* the inspector and code views */
+.go-inspector { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: var(--space-2) var(--space-3); background: var(--panel); display: flex; flex-direction: column; gap: 2px; }
+.go-inspector ul { list-style: none; margin: 0; padding: 0; }
+.go-focus { display: flex; align-items: center; gap: var(--space-3); padding-bottom: var(--space-2); margin-bottom: var(--space-1); border-bottom: 1px solid var(--border); font-size: var(--fs-small); }
+.go-focus-depth { display: inline-flex; align-items: center; gap: var(--space-1); }
+.go-focus-depth input { width: 5rem; accent-color: var(--hover); }
+.go-focus input[type="checkbox"] { accent-color: var(--hover); }
+.go-rel h3 { margin: var(--space-2) 0 2px; font-size: var(--fs-small); font-weight: 600; }
+.go-rel li { display: flex; align-items: center; gap: var(--space-1); }
+.go-dir { width: 1em; color: var(--text-muted); }
+.go-link { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); text-align: left; background: none; padding: 1px var(--space-1); }
+.go-link:hover { background: var(--control); }
+.go-code-panel { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
+.go-code-bar { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); }
+.go-code-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); color: var(--text-muted); direction: rtl; text-align: left; }
+.go-code { flex: 1; min-height: 0; overflow: hidden; }
+.go-code .cm-editor { height: 100%; font-size: var(--fs-small); background: var(--bg); color: var(--text); }
+.go-code .cm-scroller { font-family: var(--font-mono); scrollbar-gutter: stable; }
+.go-code .cm-gutters { background: var(--panel); color: var(--text-muted); border-right: 1px solid var(--border); }
+.go-code .cm-activeLine { background: var(--code-active); }
+.go-code .cm-activeLineGutter { background: var(--code-active); }
+.go-code .go-code-mark { background: var(--code-mark); }
+.go-code .cm-cursor { border-left-color: var(--text); }
+.go-code .cm-selectionBackground, .go-code .cm-focused .cm-selectionBackground { background: var(--control-on) !important; }
+.go-tok-kw { color: var(--tok-kw); }
+.go-tok-str { color: var(--tok-str); }
+.go-tok-num { color: var(--tok-num); }
+.go-tok-comment { color: var(--tok-comment); font-style: italic; }
+.go-tok-fn { color: var(--tok-fn); }
+.go-tok-type { color: var(--tok-type); }
+.go-loading { padding: var(--space-3); }
+.go-readout { position: absolute; left: var(--space-3); bottom: var(--space-3); max-width: 32rem; padding: var(--space-2) var(--space-3); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); pointer-events: none; }
+.go-readout-title { font-weight: 600; }
