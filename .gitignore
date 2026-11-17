@@ -11,3 +11,4 @@ ui/.cache/
 /.claude/
 /.mcp.json
 /.venv/
+/graphify-out/
