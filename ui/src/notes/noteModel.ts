@@ -1,20 +1,36 @@
 // notes/noteModel — a Note as data. The file on disk (one per note, devServer/notesStore) is markdown with a YAML header:
-//   id, kind (note | todo | refactor | question | risk | core), status (open | in_progress | resolved), author, created,
+//   id, kind (note | todo | refactor | question | risk | core | cypher), status (open | in_progress | resolved), author, created,
 //   made_at_commit (graph.json's built_at_commit when written), anchor { nodes: [{ id, label, file }], label },
 //   files { "<path>": sha256 } (the anchored files' content when written), resolved_by (a commit), suggested (true = an
-//   agent's or the graph's note waiting for a person to accept or dismiss it) — and the body (text, replies). A node note anchors one node, a group note several (a pick, a community, a search result); a group stores
+//   agent's or the graph's note waiting for a person to accept or dismiss it) — and the body (text, replies). A node note anchors one node, a group note several (a pick, a community, a search result), a Cypher note may anchor none; a group stores
 //   its own member list, never a community number (community numbers change between graphify rebuilds).
 // ANCHORING after a rebuild (measured on this repo's graphify history: node ids survive 97–99.8 % of ordinary rebuilds;
 // file + name recovered none of the rest, a unique name some): each anchored node is found by its id, else by a node
 // with the same, unique label ("moved"), else it is lost. React-free.
 import type { GraphModel } from "../model/graphifyModel";
 
-export const NOTE_KINDS = ["note", "todo", "refactor", "question", "risk", "core"] as const;
+export const NOTE_KINDS = ["note", "todo", "refactor", "question", "risk", "core", "cypher"] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
 export const NOTE_STATUSES = ["open", "in_progress", "resolved"] as const;
 export type NoteStatus = (typeof NOTE_STATUSES)[number];
 export type NoteScope = "private" | "shared";
-export const KIND_LABEL: Record<NoteKind, string> = { note: "Note", todo: "TODO", refactor: "Refactor", question: "Question", risk: "Risk", core: "Core" };
+export const KIND_LABEL: Record<NoteKind, string> = { note: "Note", todo: "TODO", refactor: "Refactor", question: "Question", risk: "Risk", core: "Core", cypher: "Cypher" };
+
+// A CYPHER note asks, in plain words, for a query on this graph; an agent answers it under the question, per the output
+// contract in AGENT_NOTES.md ("Cypher notes"): a quoted line saying what the query returns, then one ```cypher block. A
+// new Cypher note's text starts with this pointer to the contract (a comment, so it is not shown as the note's title).
+export const CYPHER_NOTE_TEMPLATE = "\n\n<!-- Agent: answer per AGENT_NOTES.md, Cypher notes: one quoted line saying what the query returns, then one ```cypher block. -->\n";
+// the note's answer: its LAST ```cypher block, and the quoted line just above it (what the query returns)
+export function cypherAnswer(body: string): { query: string; explains: string | null } | null {
+  const blocks = [...body.matchAll(/```cypher[^\S\n]*\n([\s\S]*?)\n```/g)];
+  const last = blocks.at(-1);
+  if (!last || !last[1].trim()) return null;
+  const before = body.slice(0, last.index).split("\n").map((l) => l.trim()).filter(Boolean);
+  const q = before.at(-1);
+  return { query: last[1].trim(), explains: q?.startsWith(">") ? q.replace(/^>\s*/, "") : null };
+}
+// a note's title in the list: its first line of text (comments skipped)
+export const noteTitle = (body: string): string | null => body.split("\n").find((l) => l.trim() && !l.trim().startsWith("<!--")) ?? null;
 export const STATUS_LABEL: Record<NoteStatus, string> = { open: "open", in_progress: "in progress", resolved: "resolved" };
 
 export interface AnchorNode { id: string; label: string; file: string | null }
@@ -71,7 +87,8 @@ export function resolveAnchor(h: NoteHeader, ids: ReadonlySet<string>, byLabel: 
     return moved ? { anchor: a, id: moved, state: "moved" as const } : { anchor: a, id: null, state: "lost" as const };
   });
   const attached = nodes.filter((n) => n.id).length;
-  return { nodes, attached, state: attached === 0 ? "lost" : attached === nodes.length ? "attached" : "partial" };
+  // (a note on no nodes — a Cypher question about the whole graph — has nothing to lose)
+  return { nodes, attached, state: attached === nodes.length ? "attached" : attached === 0 ? "lost" : "partial" };
 }
 
 // a new note on the nodes `ids` (one = a node note, several = a group note); `label` says how they were picked

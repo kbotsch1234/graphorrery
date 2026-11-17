@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
-import { KIND_LABEL, NOTE_KINDS, NOTE_STATUSES, STATUS_LABEL, type NoteKind, type NoteStatus } from "./noteModel";
+import { useEffect, useMemo, useState } from "react";
+import { writesData } from "../cypher/cypherBuilder";
+import { KIND_LABEL, NOTE_KINDS, NOTE_STATUSES, STATUS_LABEL, cypherAnswer, type NoteKind, type NoteStatus } from "./noteModel";
 import type { NotesApi, ResolvedNote } from "./useNotes";
 import type { GraphorreryState } from "../hooks/useGraphorreryState";
 
 // NoteEditor — one note, opened from the Notes list: its kind, status and text (Save writes the file); Go to picks its
 // nodes and flies there; Shared / Private moves the file between the tracked and the private folder; Resolve records
 // the commit that addressed it; Re-anchor puts the note on the current selection (a lost or partial anchor);
-// Mark seen re-records the anchored files' content (clears "changed since"); Delete removes the file.
+// Mark seen re-records the anchored files' content (clears "changed since"); Delete removes the file. A Cypher note shows
+// its agent's answer (the last ```cypher block and the quoted line above it) with Run in Cypher, which puts the query
+// into the Cypher tab and runs it (only opens it when the query would change or load data).
 export function NoteEditor({ note, s, api, onClose }: { note: ResolvedNote; s: GraphorreryState; api: NotesApi; onClose: () => void }) {
   const h = note.header;
   const [kind, setKind] = useState<NoteKind>(h.kind);
@@ -18,6 +21,9 @@ export function NoteEditor({ note, s, api, onClose }: { note: ResolvedNote; s: G
   const header = { ...h, kind, status };
   const ids = note.anchorState.nodes.map((n) => n.id).filter((x): x is string => !!x);
   const sel = s.searchApi.applied && s.searchApi.result ? s.searchApi.result.nodes : [...s.picked];
+  // a Cypher note's answer, from the note as saved (the agent's reply under the question)
+  const answer = useMemo(() => (h.kind === "cypher" ? cypherAnswer(note.body) : null), [h.kind, note.body]);
+  const writes = !!answer && writesData(answer.query);
 
   return (
     <div className="go-note-editor">
@@ -38,7 +44,20 @@ export function NoteEditor({ note, s, api, onClose }: { note: ResolvedNote; s: G
         </select>
       </div>
       <textarea className="go-note-text" value={body} rows={6} onChange={(e) => setBody(e.target.value)} aria-label="note text"
-        placeholder="What you see, what you would change, a question — markdown" />
+        placeholder={kind === "cypher" ? "Ask in plain words what the query should find — your agent answers with the Cypher (AGENT_NOTES.md)"
+          : "What you see, what you would change, a question — markdown"} />
+      {h.kind === "cypher" && (answer ? (
+        <div className="go-note-answer">
+          {answer.explains && <div>{answer.explains}</div>}
+          <pre className="go-json">{answer.query}</pre>
+          <div className="go-row">
+            <button type="button" onClick={() => s.requestCypher(answer.query, !writes)}
+              title={writes ? "This query changes or loads data, so it is only put into the Cypher tab, not run" : "Put the query into the Cypher tab and run it"}>
+              {writes ? "Open in Cypher" : "Run in Cypher"}</button>
+            {writes && <span className="go-muted">changes data — opened, not run</span>}
+          </div>
+        </div>
+      ) : <div className="go-muted">No answer yet — ask your agent to answer the open Cypher notes (AGENT_NOTES.md, Cypher notes).</div>)}
       <div className="go-row">
         <button type="button" disabled={!dirty} onClick={() => void api.save(header, body, note.scope)} title="Write the note's file">Save</button>
         <button type="button" disabled={!ids.length} onClick={() => s.pickSet(ids, h.anchor.label, "notes")} title="Pick the note's nodes (and fly there if Notes fly)">Go to</button>

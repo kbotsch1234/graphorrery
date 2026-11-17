@@ -304,9 +304,12 @@ export function ForceGraphView({ nodes, links, dims, params, selected, highlight
       const onDown = (e: PointerEvent) => {
         hoverAt = null; setHovered(null);
         if (e.button === 2) {
-          // a right-button DOUBLE press eases the camera back onto the whole layout (a flight had moved its pivot)
+          // a right-button DOUBLE press eases the camera back onto the whole layout (a flight had moved its pivot). The second
+          // press stops here: reaching TrackballControls it would start a pan, whose "start" marks the camera touched and
+          // cancels the fit on the next frame
           const now = performance.now();
           if (now - lastRight.t < 350 && Math.abs(e.clientX - lastRight.x) + Math.abs(e.clientY - lastRight.y) < 6) {
+            e.stopImmediatePropagation(); e.preventDefault();
             flyRef.current = null; cameraTouchedRef.current = false; settleFitRef.current = true; invalidate();
             lastRight = { t: 0, x: 0, y: 0 };
           } else lastRight = { t: now, x: e.clientX, y: e.clientY };

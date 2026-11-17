@@ -1,6 +1,6 @@
 // ported from ui/src/ds/CodeEditor.tsx + ui/src/components/design/advanced/CypherEditor.tsx (ProteinGraph viewer);
 // GraphOrrery's own from here on.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus, currentCompletions,
@@ -9,12 +9,14 @@ import { bracketMatching, HighlightStyle, StreamLanguage, syntaxHighlighting } f
 import { cypher } from "@codemirror/legacy-modes/mode/cypher";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { tags as t } from "@lezer/highlight";
+import { useStoredHeight } from "../hooks/useStoredHeight";
 import { cypherCompletionSource } from "./cypherComplete";
 import type { Vocabulary } from "./cypherClient";
 
 // CypherEditor — the Cypher tab's query input (CodeMirror 6): Cypher highlighting, the autocomplete built from the
 // engine's vocabulary, history, bracket matching, shell-style Tab completion and Ctrl/⌘+Enter to run. The value is
-// controlled; colours are the token classes in styles.css.
+// controlled; colours are the token classes in styles.css. Its frame is resized from the bottom-right corner and keeps
+// that height in this browser.
 
 const cypherLanguage = StreamLanguage.define(cypher);
 const highlight = HighlightStyle.define([
@@ -50,15 +52,21 @@ function tabComplete(view: EditorView): boolean {
   return false;
 }
 
+// what the panel can do to the editor: put text at the cursor (replacing a selection), with a space before it when it
+// would otherwise run into the word before, and focus the editor; read the query up to the cursor
+export interface CypherEditorApi { insert: (text: string) => void; textBefore: () => string }
+
 interface CypherEditorProps {
   value: string;
   onChange: (value: string) => void;
   onRun: () => void;
   vocabulary: Vocabulary | null;
+  apiRef?: MutableRefObject<CypherEditorApi | null>;
 }
 
-export function CypherEditor({ value, onChange, onRun, vocabulary }: CypherEditorProps) {
-  const hostRef = useRef<HTMLDivElement | null>(null);
+export function CypherEditor({ value, onChange, onRun, vocabulary, apiRef }: CypherEditorProps) {
+  const frame = useStoredHeight<HTMLDivElement>("graphorrery.cypher.editorHeight");
+  const hostRef = frame.ref;
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange); onChangeRef.current = onChange;
   const onRunRef = useRef(onRun); onRunRef.current = onRun;
@@ -88,7 +96,16 @@ export function CypherEditor({ value, onChange, onRun, vocabulary }: CypherEdito
       }),
     });
     viewRef.current = view;
-    return () => { view.destroy(); viewRef.current = null; };
+    if (apiRef) apiRef.current = {
+      insert: (text) => {
+        const { from, to } = view.state.selection.main;
+        const pad = from > 0 && /\S/.test(view.state.sliceDoc(from - 1, from)) ? " " : "";
+        view.dispatch({ changes: { from, to, insert: pad + text }, selection: { anchor: from + pad.length + text.length }, scrollIntoView: true });
+        view.focus();
+      },
+      textBefore: () => view.state.sliceDoc(0, view.state.selection.main.from),
+    };
+    return () => { view.destroy(); viewRef.current = null; if (apiRef) apiRef.current = null; };
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // an external value change (an example loaded into the editor) replaces the document
@@ -98,5 +115,5 @@ export function CypherEditor({ value, onChange, onRun, vocabulary }: CypherEdito
     if (cur !== value) view.dispatch({ changes: { from: 0, to: cur.length, insert: value } });
   }, [value]);
 
-  return <div ref={hostRef} className="go-cypher-editor" />;
+  return <div ref={hostRef} className="go-cypher-editor" style={frame.style} />;
 }

@@ -46,7 +46,9 @@ const CommunityRow = memo(function CommunityRow({ id, name, size, shown, color, 
 // filtered or search-result node is tinted in the selection colour; the hovered node's community is outlined in it.
 // Clicking a god node picks it; clicking a community picks all of its nodes in the view; a community's fold button (on
 // hover, and kept while any member is folded) folds the whole community into one node (its picked member, else the
-// member holding the most), ring by ring — double-click that node to unfold a ring, or its tree icon for all.
+// member holding the most), ring by ring — double-click that node to unfold a ring, or its tree icon for all. Fold all
+// and Unfold all in the Communities header do that for every listed community (Unfold all waits while the graph is over
+// the size ceiling).
 export function CommunityPanel({ s }: { s: GraphorreryState }) {
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<CommunitySort>("size-desc");
@@ -76,6 +78,9 @@ export function CommunityPanel({ s }: { s: GraphorreryState }) {
   act.current = { pick: s.pickCommunity, fold: s.collapseCommunity };
   const onPick = useCallback((id: number) => act.current.pick(id), []);
   const onFold = useCallback((id: number) => act.current.fold(id), []);
+  // the header's Fold all / Unfold all act on the listed communities (all of them unless filtered)
+  const canFold = communities.some((c) => (s.communityShown.get(c.id) ?? 0) > 1);
+  const anyFolded = communities.some((c) => (s.communityShown.get(c.id) ?? 0) < c.size);
   if (!model) return null;
   return (
     <div className="go-rail-content" style={{ "--go-sel": hex(s.highlight) } as CSSProperties}>
@@ -97,7 +102,16 @@ export function CommunityPanel({ s }: { s: GraphorreryState }) {
         </ul>
       </section>
       <section className="go-section">
-        <h2>Communities</h2>
+        <div className="go-section-head">
+          <h2>Communities</h2>
+          <button type="button" disabled={!canFold} onClick={() => s.collapseCommunities(communities.map((c) => c.id))}
+            title={`Fold ${filter ? "each listed" : "every"} community into one node (its picked member, else its most-linked one); noted nodes stay shown`}>
+            Fold all</button>
+          <button type="button" disabled={!anyFolded || s.overCeiling} onClick={() => s.unfoldCommunities(communities.map((c) => c.id))}
+            title={s.overCeiling ? "The graph is over the size ceiling (Settings → Performance): draw it all from the banner first"
+              : `Show every member of ${filter ? "each listed" : "every"} community`}>
+            Unfold all</button>
+        </div>
         <div className="go-rail-filter">
           <input type="search" placeholder="Filter communities…" aria-label="filter communities by name" value={filter} onChange={(e) => setFilter(e.target.value)} />
           <select aria-label="sort communities" value={sort} onChange={(e) => setSort(e.target.value as CommunitySort)}>

@@ -7,7 +7,7 @@
   --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
   --code-active: #eef1f6; --code-mark: #fff3c4;
   --tok-kw: #a626a4; --tok-str: #50a14f; --tok-num: #986801; --tok-comment: #8b919a; --tok-fn: #4078f2; --tok-type: #c18401;
-  --kind-note: #6b8fd6; --kind-todo: #d6a32b; --kind-refactor: #9b6bd6; --kind-question: #2bb3c0; --kind-risk: #e0533d; --kind-core: #8c96a3;
+  --kind-note: #6b8fd6; --kind-todo: #d6a32b; --kind-refactor: #9b6bd6; --kind-question: #2bb3c0; --kind-risk: #e0533d; --kind-core: #8c96a3; --kind-cypher: #4caf7d;
   color-scheme: light;   /* native controls (a select's open list, a checkbox) follow the theme */
 }
 html[data-theme="dark"] {
@@ -82,6 +82,9 @@ button:disabled:hover { border-color: transparent; }
 .go-rail-content h2 { margin: 0 0 var(--space-2); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); display: flex; align-items: center; gap: var(--space-1); }
 .go-rail-content h2 .go-muted { text-transform: none; letter-spacing: 0; }
 .go-rail-content h2 .go-swatch { margin-left: auto; }
+.go-section-head { display: flex; align-items: center; gap: var(--space-1); }
+.go-section-head h2 { margin: 0; flex: 1; }
+.go-section-head button { font-size: var(--fs-small); padding: 0 var(--space-1); }
 .go-section { display: flex; flex-direction: column; gap: var(--space-2); }
 /* a settings section as a card: its header always shows, its controls when opened */
 .go-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
@@ -187,12 +190,15 @@ button:disabled:hover { border-color: transparent; }
 /* the Cypher tab: editor, result table / JSON, autocomplete list */
 .go-cypher-tab[hidden] { display: none; }
 .go-cypher { display: flex; flex-direction: column; gap: var(--space-2); }
-.go-cypher-editor { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+/* the editor and the Schema are sized from their bottom-right corner (resize; the height is kept — useStoredHeight) */
+.go-cypher-editor { display: flex; flex-direction: column; flex-shrink: 0; height: 8em; min-height: 3.5em; resize: vertical; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
 .go-cypher-editor:focus-within { border-color: var(--hover); }
-.go-cypher-editor .cm-editor { min-height: 5.5em; max-height: 16em; font-size: var(--fs-small); color: var(--text); }
+.go-cypher-editor .cm-editor { flex: 1; min-height: 0; font-size: var(--fs-small); color: var(--text); }
 .go-cypher-editor .cm-editor.cm-focused { outline: none; }
 .go-cypher-editor .cm-scroller { font-family: var(--font-mono); }
-.go-cypher-editor .cm-cursor { border-left-color: var(--text); }
+/* the caret is the browser's own (no drawSelection): its colour is .cm-content's caret-color, which CodeMirror's base
+   theme sets to black for an editor not marked dark; .cm-editor raises the specificity above that injected rule */
+.go-cypher-editor .cm-editor .cm-content { caret-color: var(--text); }
 .go-cypher-editor .cm-selectionBackground, .go-cypher-editor .cm-focused .cm-selectionBackground { background: var(--control-on) !important; }
 .go-cypher-editor .cm-placeholder { color: var(--text-muted); }
 .go-cypher-editor .cm-tooltip { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-small); }
@@ -209,9 +215,18 @@ button:disabled:hover { border-color: transparent; }
 .go-table tr[data-pickable] { cursor: pointer; }
 .go-table tr[data-pickable]:hover td { background: var(--control); }
 .go-table tr[aria-selected="true"] td { background: var(--control-on); }
-.go-schema { display: flex; flex-direction: column; gap: var(--space-2); max-height: 22em; overflow: auto; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.go-schema { display: flex; flex-direction: column; gap: var(--space-2); flex-shrink: 0; height: 22em; min-height: 4em; resize: vertical; overflow: auto; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.go-schema-opts { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-small); }
+.go-schema-opts label { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.go-schema-opts input { accent-color: var(--hover); }
 .go-schema-head { display: flex; align-items: baseline; gap: var(--space-2); margin-bottom: 2px; font-size: var(--fs-small); }
 .go-schema code, .go-table code { font-family: var(--font-mono); }
+.go-schema-table td { vertical-align: top; }
+.go-schema-table td.go-schema-vals { white-space: normal; max-width: none; }
+.go-schema-val { display: inline-block; margin: 0 var(--space-2) 1px 0; padding: 0 2px; white-space: nowrap; background: none; border: 1px solid transparent; border-radius: var(--radius); color: inherit; font: inherit; text-align: left; }
+button.go-schema-val { cursor: pointer; }
+button.go-schema-val:hover { background: var(--control); border-color: var(--border); }
+.go-schema-more { font-size: var(--fs-small); padding: 0 var(--space-1); }
 .go-checks { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); }
 .go-checks legend { padding: 0; margin-bottom: 2px; }
 .go-checks label { display: flex; align-items: center; gap: var(--space-2); }
@@ -250,6 +265,9 @@ button:disabled:hover { border-color: transparent; }
 .go-focus-depth { display: inline-flex; align-items: center; gap: var(--space-1); }
 .go-focus-depth input { width: 5rem; accent-color: var(--hover); }
 .go-focus input[type="checkbox"] { accent-color: var(--hover); }
+.go-props { border-collapse: collapse; width: 100%; margin: var(--space-1) 0; font-size: var(--fs-small); table-layout: fixed; }
+.go-props th { width: 8.5em; padding: 1px var(--space-2) 1px 0; text-align: left; font: 600 var(--fs-small) var(--font-mono); color: var(--text-muted); vertical-align: top; }
+.go-props td { padding: 1px 0; overflow-wrap: anywhere; user-select: text; }
 .go-rel h3 { margin: var(--space-2) 0 2px; font-size: var(--fs-small); font-weight: 600; }
 .go-rel li { display: flex; align-items: center; gap: var(--space-1); }
 .go-dir { width: 1em; color: var(--text-muted); }
@@ -265,7 +283,7 @@ button:disabled:hover { border-color: transparent; }
 .go-code .cm-activeLine { background: var(--code-active); }
 .go-code .cm-activeLineGutter { background: var(--code-active); }
 .go-code .go-code-mark { background: var(--code-mark); }
-.go-code .cm-cursor { border-left-color: var(--text); }
+.go-code .cm-editor .cm-content { caret-color: var(--text); }
 .go-code .cm-selectionBackground, .go-code .cm-focused .cm-selectionBackground { background: var(--control-on) !important; }
 .go-tok-kw { color: var(--tok-kw); }
 .go-tok-str { color: var(--tok-str); }

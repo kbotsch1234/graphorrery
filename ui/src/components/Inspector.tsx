@@ -1,13 +1,15 @@
 import { useMemo } from "react";
+import { CODE_NODE_PROPERTIES } from "../model/codeNodeSchema";
 import { linksByRelation } from "../model/neighbourhood";
 import type { GraphorreryState } from "../hooks/useGraphorreryState";
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 const MAX_LIST = 200;
 
-// Inspector — the picked node: label, kind, file:line, community, number of links, and its links grouped by relation,
+// Inspector — the picked node: its label, its Properties (every field of the Cypher CodeNode table, by the names a query
+// uses — model/codeNodeSchema), number of links, and its links grouped by relation,
 // outgoing (→) and incoming (←), each with graphify's confidence. Clicking a linked node picks it and eases the camera
-// onto it. Focus keeps the picked nodes and everything within Depth hops lit and fades the rest. Several picked nodes
+// onto it. Focus keeps the picked nodes and everything within Depth hops (0 = the picked nodes alone) lit and fades the rest. Several picked nodes
 // are listed instead (click one to go to it).
 export function Inspector({ s }: { s: GraphorreryState }) {
   const id = s.picked.size === 1 ? [...s.picked][0] : null;
@@ -27,8 +29,8 @@ export function Inspector({ s }: { s: GraphorreryState }) {
         <label title="Keep the picked nodes and their neighbourhood lit; fade the rest">
           <input type="checkbox" checked={s.focus.on} onChange={(e) => s.setFocus((f) => ({ ...f, on: e.target.checked }))} /> Focus
         </label>
-        <label className="go-focus-depth" title="How many hops from the picked nodes stay lit">
-          Depth <input type="range" min={1} max={4} step={1} value={s.focus.depth}
+        <label className="go-focus-depth" title="How many hops from the picked nodes stay lit (0: only the picked nodes)">
+          Depth <input type="range" min={0} max={4} step={1} value={s.focus.depth}
             onChange={(e) => s.setFocus((f) => ({ ...f, depth: Number(e.target.value) }))} /> {s.focus.depth}
         </label>
         {s.focusSet && <span className="go-muted">{s.focusSet.size} lit</span>}
@@ -36,8 +38,13 @@ export function Inspector({ s }: { s: GraphorreryState }) {
       {n && links ? (
         <>
           <div className="go-readout-title">{n.label}</div>
-          <div className="go-muted">{n.sourceFile ?? "(no file)"}{n.line != null ? `:${n.line}` : ""} · {n.fileType}</div>
-          {n.communityName && <div className="go-muted">community: {n.communityName}</div>}
+          <table className="go-props" aria-label="properties">
+            <tbody>
+              {CODE_NODE_PROPERTIES.map((p) => { const v = p.fromModel(n); return (
+                <tr key={p.name}><th>{p.name}</th><td title={v == null ? "" : String(v)}>{v == null ? <span className="go-muted">null</span> : String(v)}</td></tr>
+              ); })}
+            </tbody>
+          </table>
           <div className="go-muted">{links.total} links</div>
           {links.byRelation.map((g) => (
             <section key={g.relation} className="go-rel">

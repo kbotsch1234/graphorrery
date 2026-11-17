@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { GraphorreryState } from "../hooks/useGraphorreryState";
 import { contextHintWords } from "../search/graphifyQuery";
 
@@ -12,6 +12,8 @@ export function SearchPanel({ s }: { s: GraphorreryState }) {
   const [tab, setTab] = useState<"graphify" | "cypher">("graphify");
   const [cypherOpened, setCypherOpened] = useState(false);
   const open = (t: "graphify" | "cypher") => { setTab(t); if (t === "cypher") setCypherOpened(true); };
+  // a query sent to the Cypher tab (a Cypher note's Run in Cypher) opens it
+  useEffect(() => { if (s.cypherRequest) { setTab("cypher"); setCypherOpened(true); } }, [s.cypherRequest]);
   return (
     <div className="go-search-panel">
       <span className="go-tabs" role="tablist" aria-label="search kind">

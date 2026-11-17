@@ -36,6 +36,9 @@ export interface ViewSettings {
   // `cypherRows` rows and is stopped after `cypherTimeoutS`
   performance: { slowFrameMs: number; maxFps: number; maxPixelRatio: number; sizeCeiling: number; workerTimeoutS: number;
     cpuPressure: boolean; cypherRows: number; cypherTimeoutS: number };
+  // SEARCH: with `cypherShortcuts` on (opt-in), a click on a pattern, property or value in the Cypher tab's Schema, and
+  // Insert picked, write into the query (cypher/cypherBuilder)
+  search: { cypherShortcuts: boolean };
 }
 
 // where a pick comes from — each can fly the camera to what it picked, or not (Settings → Camera)
@@ -60,6 +63,7 @@ export const DEFAULT_VIEW: ViewSettings = {
   graph: { contractAbove: 5000, expandTree: false, dragHops: 4, settleSeconds: 10, seedSpacing: 1 },
   performance: { slowFrameMs: 250, maxFps: 240, maxPixelRatio: 2, sizeCeiling: 150000, workerTimeoutS: 10, cpuPressure: false,
     cypherRows: 10000, cypherTimeoutS: 30 },
+  search: { cypherShortcuts: false },
 };
 
 // the settings as they may be saved: an Infinity (a confirmed, session-only choice) is written as the value last
@@ -85,8 +89,8 @@ export function withDefaults(stored: unknown, defaults: unknown = DEFAULT_VIEW):
   return merge(stored, defaults) as ViewSettings;
 }
 
-export type SliderSection = "Layout" | "Nodes" | "Edges" | "Selection" | "Camera" | "Large graphs" | "Performance";
-export const SECTIONS: readonly SliderSection[] = ["Layout", "Nodes", "Edges", "Selection", "Camera", "Large graphs", "Performance"];
+export type SliderSection = "Layout" | "Nodes" | "Edges" | "Selection" | "Camera" | "Large graphs" | "Performance" | "Search";
+export const SECTIONS: readonly SliderSection[] = ["Layout", "Nodes", "Edges", "Selection", "Camera", "Large graphs", "Performance", "Search"];
 
 export interface SliderRange { min: number; max: number; curve: number }
 export interface SliderSpec {

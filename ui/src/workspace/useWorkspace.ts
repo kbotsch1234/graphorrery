@@ -43,6 +43,7 @@ export function useWorkspace() {
 
   const toggleView = useCallback((id: ViewId) => setWs((w) => ({ ...w, on: { ...w.on, [id]: !w.on[id] } })), []);
   const hideView = useCallback((id: ViewId) => setWs((w) => ({ ...w, on: { ...w.on, [id]: false } })), []);
+  const showView = useCallback((id: ViewId) => setWs((w) => (w.on[id] ? w : { ...w, on: { ...w.on, [id]: true } })), []);
   // drag-and-drop: put `id` on `side` of `target` ("center" swaps them)
   const moveView = useCallback((id: ViewId, target: ViewId, side: Side) => setWs((w) => ({ ...w, tree: move(w.tree, id, target, side) })), []);
   const setRatio = useCallback((splitId: string, ratio: number) => setWs((w) => ({ ...w, tree: setTreeRatio(w.tree, splitId, ratio) })), []);
@@ -51,6 +52,6 @@ export function useWorkspace() {
   const setMotion = useCallback((motion: Motion) => setWs((w) => ({ ...w, motion })), []);
   const resetWorkspace = useCallback(() => setWs(DEFAULT()), []);
 
-  return { ws, toggleView, hideView, moveView, setRatio, setRail, setMotion, resetWorkspace };
+  return { ws, toggleView, hideView, showView, moveView, setRatio, setRail, setMotion, resetWorkspace };
 }
 export type WorkspaceApi = ReturnType<typeof useWorkspace>;

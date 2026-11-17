@@ -7,8 +7,8 @@ import { adjacencyOf, canFold, childrenOf, contractOnLoad, drawnAdjacency, expan
 //     single-link nodes into their own community, once the notes and the saved settings are in (a noted node never
 //     folds);
 //   - every node in `mustShow` (picks, search hits, notes) is shown, with the whole folded tree it sits in;
-//   - expand (one level / the whole tree), fold-on-demand (the node's community ring) and folding a whole community
-//     change it; nothing re-folds by itself.
+//   - expand (one level / the whole tree), fold-on-demand (the node's community ring), folding whole communities and
+//     unfolding a set of nodes change it; nothing re-folds by itself.
 // `ready` = the first contraction is done (the graph is drawn from then on, never unfolded first); `icons` = the tree
 // icon on every shown node that holds folded nodes, and the fold icon on the hovered / picked nodes that have something
 // to fold. `cameFrom` = for a node shown again, the shown node it was folded under (the view starts it there);
@@ -55,10 +55,17 @@ export function useContraction(model: GraphModel | null, threshold: number, note
   const act = (id: string) => setActed((a) => ({ id, nonce: (a?.nonce ?? 0) + 1 }));
   const expand = useCallback((id: string, tree: boolean) => { act(id); setHolders((h) => (tree ? expandTree(h, id) : expandLevel(h, id))); }, [setHolders]);
   const fold = useCallback((id: string) => { act(id); setHolders((h) => foldInto(adj, h, id, isProtected, communityOf)); }, [adj, isProtected, communityOf, setHolders]);
-  // a whole community into `target` (the caller drops the folded members from the pick); only noted members stay shown
-  const foldCommunityInto = useCallback((members: readonly string[], target: string) => {
-    act(target); setHolders((h) => foldCommunity(adj, h, members, target, (id) => notedRef.current.has(id)));
+  // whole communities, each into its `target`, in one update (the caller drops the folded members from the pick); only
+  // noted members stay shown
+  const foldCommunitiesInto = useCallback((groups: readonly { members: readonly string[]; target: string }[]) => {
+    if (!groups.length) return;
+    if (groups.length === 1) act(groups[0].target);
+    setHolders((h) => groups.reduce<Holders>((acc, g) => foldCommunity(adj, acc, g.members, g.target, (id) => notedRef.current.has(id)), h));
   }, [adj, setHolders]);
+  // show every one of `ids` that is folded (each comes back where it was folded under)
+  const unfoldNodes = useCallback((ids: Iterable<string>) => {
+    setHolders((h) => { const next = new Map(h); for (const id of ids) next.delete(id); return next.size === h.size ? h : next; });
+  }, [setHolders]);
 
   const children = useMemo(() => childrenOf(holders), [holders]);
   const icons = useMemo<NodeIcon[]>(() => {
@@ -70,7 +77,7 @@ export function useContraction(model: GraphModel | null, threshold: number, note
   const foldedCount = useCallback((id: string) => foldedUnder(holders, id, children).length, [holders, children]);
 
   return {
-    holders, ready, icons, expand, fold, foldCommunityInto, foldedCount, acted, cameFrom: cameFrom.current,
+    holders, ready, icons, expand, fold, foldCommunitiesInto, unfoldNodes, foldedCount, acted, cameFrom: cameFrom.current,
     refold: () => setEpoch((e) => e + 1),   // ↺ refresh graph: contract afresh
   };
 }

@@ -12,7 +12,7 @@ import { anchorFiles, labelIndex, readHeader, resolveAnchor, toDisk, type Note, 
 // Failures are shown as `error`, never swallowed.
 export interface ResolvedNote extends Note { anchorState: ResolvedAnchor }
 const AUTHOR_KEY = "graphorrery-author";
-const KIND_ORDER: NoteKind[] = ["risk", "question", "refactor", "todo", "note", "core"];   // most pressing first
+const KIND_ORDER: NoteKind[] = ["risk", "question", "refactor", "todo", "note", "core", "cypher"];   // most pressing first
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);

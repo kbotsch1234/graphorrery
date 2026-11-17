@@ -21,12 +21,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, isAbsolute, join, parse as parsePath, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { Plugin } from "vite";
+import { CODE_NODE_DDL, CODE_NODE_PROPERTIES } from "../src/model/codeNodeSchema";
 import { locateGraph } from "./graphSource";
 
 interface Loaded { nodes: number; links: number; droppedLinks: number; timings: Record<string, number> }
 
+// the CodeNode table is defined once, in model/codeNodeSchema (the Inspector's Properties read the same list)
 const DDL = [
-  "CREATE NODE TABLE CodeNode(id STRING, label STRING, file_type STRING, source_file STRING, line INT64, community INT64, community_name STRING, PRIMARY KEY(id))",
+  CODE_NODE_DDL,
   "CREATE REL TABLE LINK(FROM CodeNode TO CodeNode, relation STRING, context STRING, confidence STRING, confidence_score DOUBLE, weight DOUBLE)",
 ];
 const CSV_OPTS = "(HEADER=true, QUOTE='\"', ESCAPE='\"')";
@@ -51,7 +53,6 @@ const csv = (v: unknown): string => {
   const s = String(v);
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
-const lineOf = (loc: unknown): string => /^L(\d+)/.exec(String(loc ?? ""))?.[1] ?? "";
 // the engine's Node build reads the host disk through POSIX-style paths on the current drive
 const enginePath = (p: string): string => p.replace(/^[A-Za-z]:/, "").replace(/\\/g, "/");
 
@@ -79,8 +80,8 @@ function writeCsv(graphPath: string, dir: string): { nodes: number; links: numbe
   const ids = new Set(g.nodes.map((n) => String(n.id)));
   const all = g.links ?? g.edges ?? [];
   const links = all.filter((l) => ids.has(String(l.source)) && ids.has(String(l.target)));
-  const nOut = ["id,label,file_type,source_file,line,community,community_name"];
-  for (const n of g.nodes) nOut.push([n.id, n.label, n.file_type, n.source_file, lineOf(n.source_location), n.community, n.community_name].map(csv).join(","));
+  const nOut = [CODE_NODE_PROPERTIES.map((p) => p.name).join(",")];
+  for (const n of g.nodes) nOut.push(CODE_NODE_PROPERTIES.map((p) => csv(p.fromRaw(n))).join(","));
   const lOut = ["from,to,relation,context,confidence,confidence_score,weight"];
   for (const l of links) lOut.push([l.source, l.target, l.relation, l.context, l.confidence, l.confidence_score, l.weight].map(csv).join(","));
   mkdirSync(dir, { recursive: true });

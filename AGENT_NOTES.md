@@ -33,7 +33,7 @@ with the reason.
 ```markdown
 ---
 id: n-20261116-a7c2           # lowercase letters, digits, dashes; the file is <id>.md
-kind: refactor                # note | todo | refactor | question | risk | core
+kind: refactor                # note | todo | refactor | question | risk | core | cypher
 status: open                  # open | in_progress | resolved
 author: claude                # who wrote it — a person's name, or the agent's
 created: 2026-11-16
@@ -83,3 +83,46 @@ looks unused — write a note instead of acting on it:
 | question | something you do not understand, or want answered |
 | risk | fragile, a smell, a security concern |
 | core | load-bearing; change with care (GraphOrrery suggests these from graphify's god nodes) |
+| cypher | a person asks, in plain words, for a Cypher query on the graph; you answer with it (below) |
+
+## Cypher notes
+
+A Cypher note is a question for a query: "which functions call the Cypher engine?". It may anchor nodes (what the
+question is about) or none (the whole graph). You answer with the query; GraphOrrery shows your answer on the note
+with **Run in Cypher**, which runs it in its Cypher tab. Its text starts with a comment pointing here.
+
+**The answer** — append it below the question, in exactly this shape:
+
+~~~markdown
+> claude (2026-11-17): functions that call anything in cypherEngine.ts, with their file
+
+```cypher
+MATCH (a:CodeNode)-[l:LINK]->(b:CodeNode)
+WHERE l.relation = 'calls' AND b.source_file ENDS WITH 'cypherEngine.ts'
+RETURN a AS caller, a.source_file AS file
+```
+~~~
+
+- GraphOrrery runs the **last** ` ```cypher ` block in the note, and shows the quoted line just above it as what the
+  query returns — one sentence, plain words. To revise, add a new answer below the old one; do not edit the question.
+- One read-only statement (`MATCH … RETURN`). A query that creates, changes or loads data is only opened, not run.
+- Leave the note's `status` and `author` as they are: the person resolves it once the answer does what they asked.
+
+**The graph you query** (the table is defined in `ui/src/model/codeNodeSchema.ts`; the Cypher tab's Schema lists the
+values each property takes):
+
+| | Properties |
+|---|---|
+| `(:CodeNode)` | `id` (key), `label`, `file_type`, `source_file`, `line`, `community`, `community_name` |
+| `[:LINK]` (CodeNode → CodeNode) | `relation` (calls, imports, contains, …), `context`, `confidence`, `confidence_score`, `weight` |
+
+- Return nodes as nodes (`RETURN a`, `RETURN a AS caller`), not only their labels: a row holding a node can be picked
+  in the graph. Add `LIMIT` when the result could be large.
+- The engine is Ladybug (the maintained fork of Kùzu), not Neo4j:
+  - no list comprehensions (`[x IN list | …]`) — use `list_transform(list, x -> …)`;
+  - one property of every node on a path: `properties(nodes(p), 'label')` (`nodes(p)[i].label` does not parse);
+  - a quote inside a string is escaped with a backslash (`'it\'s'`), not doubled;
+  - shortest paths: `-[:LINK* SHORTEST 1..10]-` (one), `ALL SHORTEST` (every route of that length);
+  - `CONTAINS`, `STARTS WITH`, `ENDS WITH` and `=~` (regular expression) work on strings.
+- If GraphOrrery's dev server is running, check the query before you answer: `POST http://localhost:5174/__cypher`
+  with `{"query": "EXPLAIN …"}` and an `Origin: http://localhost:5174` header; a 400 carries the engine's error.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KIND_LABEL, NOTE_KINDS, STATUS_LABEL, newNote, type NoteKind } from "./noteModel";
+import { CYPHER_NOTE_TEMPLATE, KIND_LABEL, NOTE_KINDS, STATUS_LABEL, newNote, noteTitle, type NoteKind } from "./noteModel";
 import { NoteEditor } from "./NoteEditor";
 import type { NotesApi, ResolvedNote } from "./useNotes";
 import type { GraphorreryState } from "../hooks/useGraphorreryState";
@@ -10,7 +10,8 @@ type ScopeFilter = "all" | "private" | "shared";
 
 // NotesPanel — the Notes tab: notes on the graph's nodes and groups, for you, your team and agents. New note puts a note
 // on the current selection (one node = a node note; several, a community or a shown search result = a group note).
-// The list filters by kind, status, folder and author. A card is collapsed to one row (kind, first line, folder, a ⚠
+// New Cypher question asks for a query in plain words (on the selection, or on the whole graph), for an agent to answer
+// with the Cypher. The list filters by kind, status, folder and author. A card is collapsed to one row (kind, first line, folder, a ⚠
 // when its anchor moved / is partial / lost after a graphify rebuild or its files changed since it was written); click
 // it to open the details (anchor, status, author) and the editor. A file that is not a valid note is listed with its
 // error.
@@ -39,6 +40,14 @@ export function NotesPanel({ s, api, open, setOpen, noteFocus, setNoteFocus }: N
     await api.save(h, "", "private", true);
     setOpen(h.id);
   };
+  // a Cypher question: on the selection if there is one, else on the whole graph (no nodes); its text starts with the
+  // pointer to the agent's answer contract
+  const createCypher = async () => {
+    if (!s.model || !api.author.trim()) return;
+    const h = { ...newNote(sel, s.model, sel.length ? s.pickLabel : "the whole graph", api.author.trim()), kind: "cypher" as const };
+    await api.save(h, CYPHER_NOTE_TEMPLATE, "private", true);
+    setOpen(h.id);
+  };
   // suggestions (an agent's or the graph's notes) wait above the list until accepted or dismissed
   const suggestions = api.notes.filter((n) => !n.error && n.header.suggested && n.header.status !== "resolved");
   const coreSuggested = api.notes.some((n) => !n.error && n.header.kind === "core" && n.header.author === "graphify" && n.header.status !== "resolved");
@@ -65,6 +74,9 @@ export function NotesPanel({ s, api, open, setOpen, noteFocus, setNoteFocus }: N
       <button type="button" disabled={!sel.length || !api.author.trim()} onClick={() => void create()}
         title={sel.length ? `A note on ${s.pickLabel || `${sel.length} picked node${sel.length === 1 ? "" : "s"}`}` : "Pick a node, a community or show a search result first"}>
         New note on {sel.length ? (s.pickLabel || `${sel.length} node${sel.length === 1 ? "" : "s"}`) : "the selection"}</button>
+      <button type="button" disabled={!api.author.trim()} onClick={() => void createCypher()}
+        title="Ask for a query in plain words; your agent answers with the Cypher (AGENT_NOTES.md, Cypher notes) and Run in Cypher runs it">
+        New Cypher question{sel.length ? ` on ${s.pickLabel || `${sel.length} node${sel.length === 1 ? "" : "s"}`}` : ""}</button>
       <label className="go-checks" title="Light only the nodes that carry an unresolved note; fade the rest">
         <span><input type="checkbox" checked={noteFocus} onChange={(e) => setNoteFocus(e.target.checked)} /> Focus noted nodes</span>
       </label>
@@ -121,7 +133,7 @@ function NoteRow({ n, s, api, open, onOpen }: { n: ResolvedNote; s: GraphorreryS
       <button type="button" className="go-note-head" onClick={onOpen} aria-expanded={open}
         title={`${h.anchor.label} · ${h.author} · ${h.created}${h.made_at_commit ? ` · at ${h.made_at_commit.slice(0, 7)}` : ""}${warn ? " · needs attention" : ""}`}>
         <span className="go-swatch" style={{ background: hex(api.kindColors[h.kind]) }} />
-        <span className="go-cname"><b>{KIND_LABEL[h.kind]}</b> {n.body.split("\n").find((l) => l.trim()) ?? "(no text)"}</span>
+        <span className="go-cname"><b>{KIND_LABEL[h.kind]}</b> {noteTitle(n.body) ?? "(no text)"}</span>
         <span className="go-note-badges">
           {warn && <span className="go-note-warn" aria-label="needs attention">⚠</span>}
           {h.suggested && <span className="go-badge go-badge-suggested" title={`Suggested by ${h.author}`}>suggested</span>}

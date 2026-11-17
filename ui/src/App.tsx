@@ -43,6 +43,9 @@ export function App() {
     if (ws.rails.right.collapsed) wsApi.setRail("right", { collapsed: false });
   };
   const { ws } = wsApi;
+  // a query sent to the Cypher tab (Run in Cypher on a Cypher note) shows the Search view if it is hidden
+  const { showView } = wsApi;
+  useEffect(() => { if (s.cypherRequest) showView("search"); }, [s.cypherRequest, showView]);
   const sel = s.view.selection;
   // FAILSAFES: what tripped (one banner at a time, the latest), resuming after the slow-frame guard, pausing the layout
   // under CPU pressure, and the settle countdown shown beside the frame rate

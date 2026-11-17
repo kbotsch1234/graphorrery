@@ -1,12 +1,22 @@
 // cypher/cypherClient — the page side of the dev server's /__cypher (devServer/cypherEngine): run a Cypher query, run one
-// of the bundled graph algorithms, and build the editor's autocomplete vocabulary from the engine's own catalogue
+// of the bundled graph algorithms, find the shortest paths between two nodes, and build the editor's autocomplete
+// vocabulary from the engine's own catalogue
 // (show_tables / table_info / show_functions, plus the values of each STRING property that has only a few), so a schema
 // change reaches the editor with no edit here. React-free.
+
+import { cypherString } from "./cypherBuilder";
 
 export type Row = Record<string, unknown>;
 export interface QueryResult { columns: string[]; rows: Row[]; ms: number; total?: number; truncated?: boolean }
 export interface AlgoResult { rows: { id: string; value: number }[]; ms: number }
-export interface VocabProperty { name: string; type: string; primaryKey?: boolean; values?: string[] }
+// a property as the Schema and the autocomplete see it: for a STRING with few distinct values, every value (`values`,
+// sorted, for the autocomplete) with its row count (`counts`, most rows first); else how many distinct values it has; a
+// number's range; and how many rows have no value
+export interface VocabProperty {
+  name: string; type: string; primaryKey?: boolean;
+  values?: string[]; counts?: { value: string; n: number }[];
+  distinct?: number; range?: [number, number]; nulls?: number;
+}
 export interface VocabFunction { name: string; kind: "table" | "scalar"; signature?: string; callSuffix?: string }
 export interface Vocabulary {
   nodeLabels: string[]; relLabels: string[];
@@ -42,7 +52,23 @@ export const runQuery = (query: string, limits: CypherLimits = {}) =>
 export const runAlgorithm = (algorithm: AlgorithmName, limits: CypherLimits = {}) =>
   post<{ rows: { id: string; value: number }[] }>({ algorithm, timeoutS: limits.timeoutS });
 
-const q = (s: string) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+const q = cypherString;
+
+// SHORTEST PATHS between two nodes, links followed either way: every route of the shortest length (Ladybug's ALL
+// SHORTEST; 30 hops is its variable-length default), each as its node ids in order and, per step, the link's direction
+// from that node ('→' it points out, '←' it points in) and relation. The routes count against the row limit. The two
+// ends must differ (the engine does not return on a node to itself).
+export interface PathRoute { ids: string[]; links: string[] }
+export async function shortestPaths(from: string, to: string, limits: CypherLimits = {}) {
+  if (from === to) throw new Error("pick two different nodes");
+  const r = await runQuery(
+    `MATCH p = (a:CodeNode)-[:LINK* ALL SHORTEST 1..30]-(b:CodeNode) WHERE a.id = ${q(from)} AND b.id = ${q(to)} ` +
+    "WITH nodes(p) AS ns, rels(p) AS rs RETURN properties(ns, 'id') AS ids, " +
+    "list_transform(range(1, size(rs)), i -> CASE WHEN struct_extract(list_extract(rs, i), '_src') = id(list_extract(ns, i)) " +
+    "THEN '→ ' ELSE '← ' END + struct_extract(list_extract(rs, i), 'relation')) AS links", limits);
+  const routes: PathRoute[] = r.rows.map((row) => ({ ids: (row.ids as unknown[]).map(String), links: (row.links as unknown[]).map(String) }));
+  return { routes, ms: r.ms, total: r.total ?? routes.length, truncated: !!r.truncated };
+}
 
 export async function loadVocabulary(): Promise<Vocabulary> {
   const tables = (await runQuery("CALL show_tables() RETURN *")).rows;
@@ -60,9 +86,16 @@ export async function loadVocabulary(): Promise<Vocabulary> {
     for (const c of (await runQuery(`CALL table_info(${q(name)}) RETURN *`)).rows) {
       const p: VocabProperty = { name: String(c.name ?? ""), type: String(c.type ?? ""), ...(c["primary key"] === true ? { primaryKey: true } : {}) };
       if (!p.name || p.name.startsWith("_")) continue;
-      if (p.type.toUpperCase() === "STRING") {
-        const vals = (await runQuery(`MATCH ${pattern} WHERE x.${p.name} IS NOT NULL RETURN DISTINCT x.${p.name} AS v LIMIT ${VOCAB_VALUE_CAP + 1}`)).rows;
-        if (vals.length <= VOCAB_VALUE_CAP) p.values = vals.map((v) => String(v.v)).filter((v) => v !== "").sort();
+      const x = `x.${p.name}`, type = p.type.toUpperCase();
+      const stats = (await runQuery(`MATCH ${pattern} RETURN count(DISTINCT ${x}) AS d, count(*) - count(${x}) AS nulls` +
+        (/INT|DOUBLE|FLOAT|DECIMAL|SERIAL/.test(type) ? `, min(${x}) AS lo, max(${x}) AS hi` : ""))).rows[0] ?? {};
+      p.distinct = Number(stats.d ?? 0);
+      if (Number(stats.nulls)) p.nulls = Number(stats.nulls);
+      if (stats.lo != null && stats.hi != null) p.range = [Number(stats.lo), Number(stats.hi)];
+      if (type === "STRING" && p.distinct <= VOCAB_VALUE_CAP) {
+        p.counts = (await runQuery(`MATCH ${pattern} WHERE ${x} IS NOT NULL AND ${x} <> '' RETURN ${x} AS v, count(*) AS n ORDER BY n DESC, v`)).rows
+          .map((r) => ({ value: String(r.v), n: Number(r.n) }));
+        p.values = p.counts.map((c) => c.value).sort();
       }
       props.push(p);
     }

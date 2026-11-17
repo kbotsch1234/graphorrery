@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GraphorreryState } from "../hooks/useGraphorreryState";
-import { CypherEditor } from "./CypherEditor";
+import { condition, patternFor, pickedExpr, propertyExpr, valueExpr, varFor } from "./cypherBuilder";
+import { CypherEditor, type CypherEditorApi } from "./CypherEditor";
 import { PickTable } from "./PickTable";
-import { SchemaView } from "./SchemaView";
-import { ALGORITHMS, loadVocabulary, nodeIdsIn, runAlgorithm, runQuery, type AlgorithmName, type QueryResult, type Vocabulary } from "./cypherClient";
+import { SchemaView, type SchemaInsert } from "./SchemaView";
+import { ALGORITHMS, loadVocabulary, nodeIdsIn, runAlgorithm, runQuery, shortestPaths, type AlgorithmName, type PathRoute, type QueryResult, type Vocabulary } from "./cypherClient";
 
 // CypherPanel — the Search view's Cypher tab: Cypher over the graph as the dev server's graph database holds it
-// (devServer/cypherEngine), with autocomplete and a Schema table from the engine's own catalogue. Examples and the
-// algorithms (over the whole graph) sit on the top row. Every result is a PickTable: click a row to pick its nodes in the
-// graph (Ctrl adds, Shift picks a range), or Pick all in graph for the whole result — so a New note anchors them.
-// The query is kept in this browser. Default-exported so the Search view loads it on first use.
+// (devServer/cypherEngine), with autocomplete and a Schema table from the engine's own catalogue. Examples, the
+// algorithms (over the whole graph) and Shortest paths sit on the top row. Shortest paths (exactly two nodes picked)
+// finds every route of the shortest length between them, links followed either way, lights all their nodes in the graph
+// and lists each route step by step. Every result is a PickTable: click a row to pick its nodes in the graph (Ctrl adds,
+// Shift picks a range), or Pick all in graph for the whole result — so a New note anchors them. With Settings → Search →
+// Cypher shortcuts on, a click in the Schema (a pattern, a property, a value) and Insert picked (the picked nodes' ids)
+// write into the query at the cursor (cypherBuilder). A query sent from elsewhere (a Cypher note's Run in Cypher) replaces the query and runs. The query is
+// kept in this browser. Default-exported so the Search view loads it on first use.
 
 const STORE = "graphorrery.cypher.query";
 const MAX_ROWS = 200, MAX_GROUPS = 100, MAX_RANKED = 50;
@@ -42,6 +47,9 @@ export default function CypherPanel({ s }: { s: GraphorreryState }) {
   const [algo, setAlgo] = useState<{ name: AlgorithmName; rows: { id: string; value: number }[]; ms: number; n: number } | null>(null);
   const [algoBusy, setAlgoBusy] = useState<AlgorithmName | null>(null);
   const [algoError, setAlgoError] = useState<string | null>(null);
+  const [paths, setPaths] = useState<{ from: string; to: string; routes: PathRoute[]; ms: number; total: number; truncated: boolean; n: number } | null>(null);
+  const [pathBusy, setPathBusy] = useState(false);
+  const [pathError, setPathError] = useState<string | null>(null);
 
   useEffect(() => { localStorage.setItem(STORE, query); }, [query]);
   // the row and time limits the dev server enforces (Settings → Performance)
@@ -50,13 +58,36 @@ export default function CypherPanel({ s }: { s: GraphorreryState }) {
   // the vocabulary is read once the panel opens (it also loads the graph into the engine on the first open)
   useEffect(() => { loadVocabulary().then(setVocab).catch((e) => setError(`autocomplete unavailable: ${(e as Error).message}`)); }, []);
 
-  const run = useCallback(async () => {
-    if (!query.trim()) return;
+  const run = useCallback(async (q: string = query) => {
+    if (!q.trim()) return;
     setRunning(true); setError(null);
-    try { const r = await runQuery(query, limits); setResult((p) => ({ ...r, n: (p?.n ?? 0) + 1, q: query.trim().split("\n")[0].slice(0, 60) })); }
+    try { const r = await runQuery(q, limits); setResult((p) => ({ ...r, n: (p?.n ?? 0) + 1, q: q.trim().split("\n")[0].slice(0, 60) })); }
     catch (e) { setResult(null); setError((e as Error).message); }
     finally { setRunning(false); }
   }, [query, limits]);
+  // a query sent from elsewhere (a Cypher note): load it, and run it when asked to
+  const consumed = useRef(0);
+  useEffect(() => {
+    const r = s.cypherRequest;
+    if (!r || r.nonce === consumed.current) return;
+    consumed.current = r.nonce;
+    setQuery(r.query);
+    if (r.run) void run(r.query);
+  }, [s.cypherRequest, run]);
+  // click-to-insert (the Schema, Insert picked) at the editor's cursor — only with Settings → Search → Cypher shortcuts on
+  const shortcuts = s.view.search.cypherShortcuts;
+  const editor = useRef<CypherEditorApi | null>(null);
+  const insert = (x: SchemaInsert) => {
+    const ed = editor.current; if (!ed || !vocab) return;
+    if (x.kind === "pattern") { ed.insert(patternFor(vocab, x.table, x.rel)); return; }
+    const v = varFor(query, x.table, x.rel);
+    ed.insert(x.kind === "property" ? propertyExpr(v, x.prop) : condition(ed.textBefore(), valueExpr(v, x.prop, x.value)));
+  };
+  const insertPicked = () => {
+    const ed = editor.current; if (!ed || !vocab) return;
+    const expr = pickedExpr(vocab, query, [...s.picked]);
+    if (expr) ed.insert(condition(ed.textBefore(), expr));
+  };
   const runAlgo = async (name: AlgorithmName) => {
     setAlgoBusy(name); setAlgoError(null);
     try { const r = await runAlgorithm(name, limits); setAlgo((p) => ({ name, rows: r.rows.filter((x) => s.byId.has(x.id)), ms: r.ms, n: (p?.n ?? 0) + 1 })); }
@@ -65,6 +96,21 @@ export default function CypherPanel({ s }: { s: GraphorreryState }) {
   };
   const pick = (ids: string[], label: string) => s.pickSet(ids, label, "search");
   const label = (id: string) => s.byId.get(id)?.label ?? id;
+  // shortest paths between the two picked nodes (in the order they were picked)
+  const ends = s.picked.size === 2 ? [...s.picked] : null;
+  const runPaths = async () => {
+    if (!ends) return;
+    const [from, to] = ends;
+    setPathBusy(true); setPathError(null);
+    try {
+      const r = await shortestPaths(from, to, limits);
+      setPaths((p) => ({ from, to, ...r, n: (p?.n ?? 0) + 1 }));
+      if (r.routes.length) s.showPaths(from, to, [...new Set(r.routes.flatMap((x) => x.ids))]); else s.clearPaths();
+    } catch (e) { setPaths(null); s.clearPaths(); setPathError((e as Error).message); }
+    finally { setPathBusy(false); }
+  };
+  const clearPaths = () => { setPaths(null); setPathError(null); s.clearPaths(); };
+  const pathRows = useMemo(() => (paths ? paths.routes.flatMap((r, ri) => r.ids.map((id, i) => ({ route: ri + 1, step: i + 1, id, link: r.links[i] ?? "" }))) : []), [paths]);
 
   // the query result: each row's graph nodes, and every node in it
   const isNode = useCallback((id: string) => s.byId.has(id), [s.byId]);
@@ -102,15 +148,24 @@ export default function CypherPanel({ s }: { s: GraphorreryState }) {
           <button key={a.name} type="button" disabled={!!algoBusy} aria-pressed={algo?.name === a.name} title={`${a.summary} Runs over the whole graph.`} onClick={() => void runAlgo(a.name)}>
             {algoBusy === a.name ? `${a.label}…` : a.label}</button>
         ))}
+        <button type="button" disabled={!ends || pathBusy} onClick={() => void runPaths()}
+          title={ends ? `Every shortest route between ${label(ends[0])} and ${label(ends[1])} (links followed either way): lit in the graph, listed step by step below`
+            : "Pick exactly two nodes (Ctrl+click adds a node) to find the shortest paths between them"}>
+          {pathBusy ? "Shortest paths…" : "Shortest paths"}</button>
         <button type="button" aria-pressed={showSchema} disabled={!vocab} onClick={() => setShowSchema((v) => !v)}
           title="The tables, links and properties to write queries against">Schema</button>
       </div>
-      {showSchema && vocab && <SchemaView vocab={vocab} />}
-      <CypherEditor value={query} onChange={setQuery} onRun={() => void run()} vocabulary={vocab} />
+      {showSchema && vocab && <SchemaView vocab={vocab} onInsert={shortcuts ? insert : undefined} />}
+      <CypherEditor value={query} onChange={setQuery} onRun={() => void run()} vocabulary={vocab} apiRef={editor} />
       <div className="go-row">
         <button type="button" disabled={running || !query.trim()} onClick={() => void run()} title="Run the query (Ctrl+Enter)">{running ? "Running…" : "Run"}</button>
         <button type="button" disabled={!allIds.length} onClick={() => pick(allIds, `cypher: ${result?.q ?? ""}`)}
           title="Pick every node in the result and fly to them (New note then anchors them)">Pick all {allIds.length || ""} in graph</button>
+        {shortcuts && (
+          <button type="button" disabled={!s.picked.size || !vocab} onClick={insertPicked}
+            title="Put the picked nodes into the query at the cursor: n.id = '…' for one, n.id IN [...] for several">
+            Insert picked{s.picked.size ? ` (${s.picked.size})` : ""}</button>
+        )}
         <span className="go-seg" role="group" aria-label="result view">
           {(["table", "json"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{v === "table" ? "Table" : "JSON"}</button>)}
         </span>
@@ -141,6 +196,27 @@ export default function CypherPanel({ s }: { s: GraphorreryState }) {
               pickLabel={(rs) => rs.length === 1 ? label(ranked[rs[0]].id) : `${spec.label}: ${rs.length} nodes`} />
           )}
           {spec.kind === "partition" && groups.length === MAX_GROUPS && <div className="go-muted">The {MAX_GROUPS} largest groups are shown.</div>}
+        </section>
+      )}
+
+      {pathError && <div className="go-error go-cypher-error">{pathError}</div>}
+      {paths && (
+        <section className="go-section">
+          <div className="go-row">
+            <span className="go-muted">
+              {paths.routes.length
+                ? `${paths.routes.length}${paths.truncated ? ` of ${paths.total.toLocaleString()}` : ""} shortest route${paths.routes.length === 1 ? "" : "s"} of ${paths.routes[0].ids.length - 1} hop${paths.routes[0].ids.length === 2 ? "" : "s"}`
+                : "No path within 30 hops"} · {label(paths.from)} → {label(paths.to)} · {paths.ms.toFixed(0)} ms
+              {paths.truncated ? " (Settings → Performance → Cypher row limit)" : ""}
+            </span>
+            <button type="button" onClick={clearPaths} title="Stop lighting the routes in the graph">Clear</button>
+          </div>
+          {pathRows.length > 0 && (
+            <PickTable key={`p${paths.n}`} columns={["route", "step", "node", "file", "next link"]} numeric={[0, 1]} onPick={pick} picked={s.picked}
+              rows={pathRows.map((r) => [r.route, r.step, label(r.id), s.byId.get(r.id)?.sourceFile ?? "", r.link])}
+              rowNodes={pathRows.map((r) => [r.id])}
+              pickLabel={(rs) => rs.length === 1 ? label(pathRows[rs[0]].id) : `shortest paths: ${rs.length} steps`} />
+          )}
         </section>
       )}
     </div>

@@ -88,14 +88,18 @@ export function useGraphorreryState() {
   const sr = searchApi.applied ? searchApi.result : null;
   // (a set given by the caller — e.g. "focus the noted nodes" — comes next, then the n-hop focus)
   const [extraFocus, setExtraFocus] = useState<ReadonlySet<string> | null>(null);
+  // (SHORTEST PATHS, the Cypher tab's button: every node on a shortest route between the two picked nodes stays lit and
+  // shown, until a click on empty space, its Clear, the next run or a new graph)
+  const [paths, setPaths] = useState<{ ids: ReadonlySet<string>; from: string; to: string } | null>(null);
+  useEffect(() => { setPaths(null); }, [model]);
   // (the top bar's folded count lights the nodes holding folded nodes — read live, so it follows every fold)
   const [holderFocus, setHolderFocus] = useState(false);
   const background = useMemo(() => cssColor("--bg"), [theme]);  // eslint-disable-line react-hooks/exhaustive-deps
   const iconColor = useMemo(() => cssColor("--text"), [theme]);  // eslint-disable-line react-hooks/exhaustive-deps
   // LARGE GRAPHS: the nodes that must be shown (picked, matching the label filter, in the shown search result, noted)
   // bring their folded trees; the view gets only the shown nodes, once the first contraction is done
-  const mustShow = useMemo<ReadonlySet<string>>(() => new Set([...picked, ...searchHits, ...(sr?.nodes ?? []), ...notes.notedIds]),
-    [picked, searchHits, sr, notes.notedIds]);
+  const mustShow = useMemo<ReadonlySet<string>>(() => new Set([...picked, ...searchHits, ...(sr?.nodes ?? []), ...(paths?.ids ?? []), ...notes.notedIds]),
+    [picked, searchHits, sr, paths, notes.notedIds]);
   // the SIZE CEILING (Settings → Performance): a graph above it opens folded to it whatever Fold above allows, until the user
   // confirms drawing it all (for this graph, this session)
   const [drawAll, setDrawAll] = useState(false);
@@ -106,8 +110,8 @@ export function useGraphorreryState() {
   const { holders } = contraction;
   const holding = useMemo<ReadonlySet<string>>(() => new Set([...holders.values()].filter((id) => !holders.has(id))), [holders]);
   const holdersLit = holderFocus && holding.size > 0;
-  const focusSet = useMemo(() => (sr ? new Set(sr.nodes) : holdersLit ? holding : extraFocus ? extraFocus
-    : focus.on && neighbourhood && picked.size ? nHop(neighbourhood, picked, focus.depth) : null), [sr, holdersLit, holding, extraFocus, focus, neighbourhood, picked]);
+  const focusSet = useMemo(() => (sr ? new Set(sr.nodes) : paths ? paths.ids : holdersLit ? holding : extraFocus ? extraFocus
+    : focus.on && neighbourhood && picked.size ? nHop(neighbourhood, picked, focus.depth) : null), [sr, paths, holdersLit, holding, extraFocus, focus, neighbourhood, picked]);
   // the links each shown node holds (its own and those of the nodes folded under it) — a holder grows as it folds more in
   const held = useMemo(() => (holders.size ? linksHeld(model?.links ?? [], holders) : degree), [model, holders, degree]);
   // radius factor per node: links held^(k/2), k = sizeByLinks / 100 — 0 keeps every node the same, 100 is √links
@@ -140,7 +144,7 @@ export function useGraphorreryState() {
   // showing a search result in the graph
   const { setApplied } = searchApi;
   const pick = useCallback((id: string | null, mods: { shift: boolean; toggle: boolean }) => {
-    if (id === null) setApplied(false);
+    if (id === null) { setApplied(false); setPaths(null); }
     setPickLabel("");
     setPicked((cur) => {
       if (id === null) return new Set();
@@ -161,18 +165,33 @@ export function useGraphorreryState() {
     for (const n of model?.nodes ?? []) if (n.community != null && !holders.has(n.id)) out.set(n.community, (out.get(n.community) ?? 0) + 1);
     return out;
   }, [model, holders]);
-  // fold a whole community (Nodes rail) completely — also after partial folds — into its picked shown member if it has
-  // one, else the shown member holding the most links (so a node the user has been folding into keeps everything); the
-  // folded members leave the pick (a picked node would otherwise be shown again at once)
-  const collapseCommunity = useCallback((community: number) => {
-    const members = (model?.nodes ?? []).filter((n) => n.community === community).map((n) => n.id);
-    const shown = members.filter((id) => !holders.has(id));
-    if (!shown.length) return;
-    const target = shown.find((id) => picked.has(id)) ?? shown.reduce((a, b) => ((held.get(b) ?? 0) > (held.get(a) ?? 0) ? b : a));
-    const gone = new Set(members.filter((id) => id !== target));
+  // each community's member ids
+  const membersOf = useMemo(() => {
+    const out = new Map<number, string[]>();
+    for (const n of model?.nodes ?? []) if (n.community != null) (out.get(n.community) ?? out.set(n.community, []).get(n.community)!).push(n.id);
+    return out;
+  }, [model]);
+  // fold whole communities (Nodes rail: one, or every listed one) completely — also after partial folds — each into its
+  // picked shown member if it has one, else its shown member holding the most links (so a node the user has been folding
+  // into keeps everything); the folded members leave the pick (a picked node would otherwise be shown again at once)
+  const collapseCommunities = useCallback((communities: Iterable<number>) => {
+    const groups: { members: string[]; target: string }[] = [], gone = new Set<string>();
+    for (const c of communities) {
+      const members = membersOf.get(c) ?? [];
+      const shown = members.filter((id) => !holders.has(id));
+      if (!shown.length) continue;
+      const target = shown.find((id) => picked.has(id)) ?? shown.reduce((a, b) => ((held.get(b) ?? 0) > (held.get(a) ?? 0) ? b : a));
+      groups.push({ members, target });
+      for (const id of members) if (id !== target) gone.add(id);
+    }
     setPicked((cur) => (gone.size && [...cur].some((id) => gone.has(id)) ? new Set([...cur].filter((id) => !gone.has(id))) : cur));
-    contraction.foldCommunityInto(members, target);
-  }, [model, picked, holders, held, contraction]);
+    contraction.foldCommunitiesInto(groups);
+  }, [membersOf, picked, holders, held, contraction]);
+  const collapseCommunity = useCallback((community: number) => collapseCommunities([community]), [collapseCommunities]);
+  // show every member of the given communities
+  const unfoldCommunities = useCallback((communities: Iterable<number>) => {
+    contraction.unfoldNodes([...communities].flatMap((c) => membersOf.get(c) ?? []));
+  }, [membersOf, contraction]);
   // pick one node from a list (god nodes, the inspector's links, search results) and fly to it if that source flies
   const goTo = useCallback((id: string, source: FlySource) => { setPicked(new Set([id])); setPickLabel(""); flyFor(source, [id]); }, [flyFor]);
   // pick a set of nodes (a note's anchor) and fly to them if that source flies
@@ -186,6 +205,15 @@ export function useGraphorreryState() {
     searchApi.setApplied(true); setPicked(new Set(r.seeds)); setPickLabel(`search: ${searchApi.question.trim()}`);
     flyFor("search", r.nodes);
   }, [searchApi, flyFor]);
+  // light the nodes of the shortest routes between `from` and `to` (the two picks stay picked) and fly to them
+  const showPaths = useCallback((from: string, to: string, ids: readonly string[]) => {
+    setPaths({ ids: new Set(ids), from, to }); flyFor("search", ids);
+  }, [flyFor]);
+  const clearPaths = useCallback(() => setPaths(null), []);
+  // a query sent to the Cypher tab from elsewhere (a Cypher note's Run in Cypher): the page shows the Search view's Cypher
+  // tab, which loads the query and runs it unless `run` is false; `nonce` makes a repeat a new request
+  const [cypherRequest, setCypherRequest] = useState<{ query: string; run: boolean; nonce: number } | null>(null);
+  const requestCypher = useCallback((query: string, run: boolean) => setCypherRequest((r) => ({ query, run, nonce: (r?.nonce ?? 0) + 1 })), []);
   // Clear: empty the question and stop showing the result (the picks the result made are cleared with it)
   const clearSearch = useCallback(() => {
     if (searchApi.applied) setPicked(new Set());
@@ -195,7 +223,8 @@ export function useGraphorreryState() {
   return {
     model, error: error ?? settings.error, loadedAt, source, reload: load, byId, colors, degree, held, gods, theme, neighbourhood,
     focus, setFocus, focusSet, setExtraFocus, flyTo, goTo, pickSet, pickLabel, searchApi, showSearch, clearSearch, hadPick,
-    search, setSearch, searchHits, picked, pick, pickCommunity, collapseCommunity, communityShown, selected, hover, setHover,
+    search, setSearch, searchHits, picked, pick, pickCommunity, collapseCommunity, collapseCommunities, unfoldCommunities,
+    communityShown, selected, hover, setHover, paths, showPaths, clearPaths, cypherRequest, requestCypher,
     holding, holdersLit, toggleHolderFocus: () => setHolderFocus((on) => !(on && holding.size > 0)),
     overCeiling, drawAllAnyway: () => { setDrawAll(true); contraction.refold(); },
     // ↺ refresh graph: re-run the layout and fold the graph afresh

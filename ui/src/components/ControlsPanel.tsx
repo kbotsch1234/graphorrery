@@ -9,7 +9,8 @@ import type { WorkspaceApi } from "../workspace/useWorkspace";
 // ControlsPanel — the live view controls (model/viewSliders), in sections shown as cards that open from their header
 // (which are open is kept in this browser; all start closed): Layout (the physics, the wall and its drag
 // tickets), Nodes (size, size by links), Edges (opacity and colour, kept per theme), Selection (highlight colour,
-// halo, tint), Camera, and Large graphs (folding on load, what double-click expands, drag reach). Every change applies
+// halo, tint), Camera, Large graphs (folding on load, what double-click expands, drag reach), Performance, and Search
+// (the Cypher tab's click-to-insert shortcuts, off by default). Every change applies
 // to the running view (no layout restart) and is saved to GraphOrrery's settings folder; Defaults restores them all.
 // "Slider ranges…" re-ranges any slider (min, max, response curve) for this browser. Workspace: how panels move
 // (drawer or snap) and a reset of the layout.
@@ -139,6 +140,15 @@ export function ControlsPanel({ s, wsApi }: { s: GraphorreryState; wsApi: Worksp
                   <input type="checkbox" checked={s.view.performance.cpuPressure}
                     onChange={(e) => s.setView((v) => ({ ...v, performance: { ...v.performance, cpuPressure: e.target.checked } }))} />
                   Pause the layout under sustained CPU load
+                </label>
+              </fieldset>
+            )}
+            {section === "Search" && (
+              <fieldset className="go-checks">
+                <label title="Off by default. On: in the Cypher tab, a click on a pattern, property or value in the Schema writes it into the query at the cursor (on the variable the query already uses for that table), and Insert picked writes the picked nodes' ids. For people who write Cypher; to ask in plain words, use a Cypher note instead.">
+                  <input type="checkbox" checked={s.view.search.cypherShortcuts}
+                    onChange={(e) => s.setView((v) => ({ ...v, search: { ...v.search, cypherShortcuts: e.target.checked } }))} />
+                  Cypher shortcuts
                 </label>
               </fieldset>
             )}

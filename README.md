@@ -103,8 +103,9 @@ IDE to jump there in your editor.
 
 ### Inspector (◎)
 
-The picked node's links, in and out, grouped by relation with graphify's confidence; click one to go there. Focus
-keeps the node's neighbourhood lit and fades the rest.
+The picked node's properties (the fields a Cypher query reads, with this node's values) and its links, in and out,
+grouped by relation with graphify's confidence; click one to go there. Focus keeps the node's neighbourhood lit and
+fades the rest (Depth 0: the picked nodes alone).
 
 ![Inspector: a node's links by relation; Focus and Depth; follow a link](docs/media/inspector.gif)
 
@@ -114,13 +115,17 @@ keeps the node's neighbourhood lit and fades the rest.
   lit up in the graph.
 - **Cypher** — query the whole graph (`CodeNode`, `LINK`; Schema lists their properties) with autocomplete and
   examples, or run Louvain, PageRank, connected components or k-core. Click a result row to pick its nodes — or its
-  communities — in the graph.
+  communities — in the graph. With two nodes picked, **Shortest paths** lights every route of the shortest length
+  between them and lists each one step by step. Not fluent in Cypher? Ask in plain words: a **Cypher** note is a
+  question your agent answers with the query ([`AGENT_NOTES.md`](./AGENT_NOTES.md)), and **Run in Cypher** on the note
+  runs it. (If you write Cypher, Settings → Search → **Cypher shortcuts** makes a click on a pattern, property or value
+  in the Schema — or Insert picked — write it into the query.)
 
 ![Search: a graphify question shown in the graph; a Cypher example, a row picked](docs/media/search.gif)
 
 ### Notes
 
-Notes on a node or a group, for you, your team and your coding agent — note, TODO, refactor, question, risk — marked
+Notes on a node or a group, for you, your team and your coding agent — note, TODO, refactor, question, risk, Cypher — marked
 by a diamond on the node. Each is a markdown file (see *Notes on disk*); an agent's notes arrive as suggestions to
 accept or dismiss. [`AGENT_NOTES.md`](./AGENT_NOTES.md) is the convention to give your agent.
 
@@ -129,8 +134,8 @@ accept or dismiss. [`AGENT_NOTES.md`](./AGENT_NOTES.md) is the convention to giv
 ### Around the graph
 
 - **Nodes rail** — graphify's god nodes and the communities: pick, filter, sort, and fold a whole community in one
-  click.
-- **Settings** — layout, nodes, edges, selection, camera, large graphs and performance, saved in
+  click — or Fold all / Unfold all of the listed ones.
+- **Settings** — layout, nodes, edges, selection, camera, large graphs, performance and search, saved in
   `graphorrery/settings/view.json`; Defaults restores them.
 - **Workspace** — drag a view by its ⠿ grip onto any side of another, resize any border, hide views or rails; kept in
   this browser.
@@ -162,7 +167,7 @@ and anyone (or any agent) can read and edit them without GraphOrrery:
 ```markdown
 ---
 id: n-20261115-7f3a
-kind: refactor            # note | todo | refactor | question | risk
+kind: refactor            # note | todo | refactor | question | risk | core | cypher
 status: open              # open | in_progress | resolved
 author: kyle
 created: 2026-11-15
