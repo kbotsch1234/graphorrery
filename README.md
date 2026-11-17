@@ -14,7 +14,7 @@ folder anywhere inside that repo (at its root is simplest), then:
 
 ```
 cd graphorrery/ui
-npm install
+npm ci
 npm run dev        # http://localhost:5174
 ```
 
@@ -52,7 +52,7 @@ repo or running graphify:
 1. Clone this repository and go into it.
 2. Create a file named `.env` in that folder (beside `.env.example`) with the line
    `GRAPHORRERY_GRAPH=graphorrery_worked/graph.json`.
-3. `cd ui`, `npm install`, `npm run dev`, and open http://localhost:5174.
+3. `cd ui`, `npm ci`, `npm run dev`, and open http://localhost:5174.
 
 To switch to the large one, change the line to `GRAPHORRERY_GRAPH=graphorrery_worked/graph_5k.json` and save: the page
 loads it (it opens folded — see *Large graphs*). The code panel shows the files of the clone, so the examples' code
