@@ -1,13 +1,11 @@
-
-
-https://github.com/user-attachments/assets/9b86b426-825b-4841-9403-8ddf95c27687
-
 # GraphOrrery
 
 A 3D viewer for [graphify](https://github.com/Graphify-Labs/graphify) output. It reads the
 `graphify-out/graph.json` graphify already writes and draws it as a force-directed layout you can fly through, search
 the way you would ask graphify, and read the code behind any node. It runs offline in the browser and never writes to
 `graphify-out/`.
+
+https://github.com/user-attachments/assets/9b86b426-825b-4841-9403-8ddf95c27687
 
 ## Run
 
