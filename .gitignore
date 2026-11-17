@@ -6,3 +6,8 @@ ui/node_modules/
 ui/dist/
 ui/.cache/
 *.tsbuildinfo
+
+# local Claude Code / knowledge-layer workflow (machine-specific)
+/.claude/
+/.mcp.json
+/.venv/
