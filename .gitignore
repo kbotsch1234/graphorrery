@@ -12,3 +12,4 @@ ui/.cache/
 /.mcp.json
 /.venv/
 /graphify-out/
+/artifacts/
